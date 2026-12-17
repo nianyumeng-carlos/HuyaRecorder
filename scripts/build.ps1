@@ -4,7 +4,7 @@
 
 $ErrorActionPreference = "Stop"
 $Root = Split-Path -Parent $PSScriptRoot
-$Version = "1.0.0"
+$Version = "1.1.0"
 $ReleaseName = "HuyaRecorder-$Version-win64"
 $ReleaseDir = Join-Path $Root "release\HuyaRecorder"
 $ZipPath = Join-Path $Root "release\$ReleaseName.zip"
@@ -12,7 +12,7 @@ $ZipPath = Join-Path $Root "release\$ReleaseName.zip"
 Push-Location $Root
 try {
     Write-Host "==> 检查构建依赖" -ForegroundColor Cyan
-    python -c "import PyInstaller, PIL, pystray" 2>$null
+    python -c "import PyInstaller, PIL, pystray, numpy, mediapipe" 2>$null
     if ($LASTEXITCODE -ne 0) {
         throw "缺少构建依赖，请先运行：python -m pip install -r requirements-build.txt"
     }
@@ -20,18 +20,42 @@ try {
     Write-Host "==> 构建图形界面 HuyaRecorder.exe" -ForegroundColor Cyan
     python -m PyInstaller --noconfirm --clean --onefile --windowed `
         --name HuyaRecorder `
+        --runtime-tmpdir "C:\Users\Public\HuyaRecorder\runtime" `
         --icon "assets\icon.ico" `
         --add-data "assets\icon.ico;assets" `
         --add-data "assets\icon.png;assets" `
         --hidden-import pystray `
         --hidden-import pystray._win32 `
+        --collect-data mediapipe `
+        --collect-binaries mediapipe `
+        --collect-submodules mediapipe.python.solutions `
+        --exclude-module jax `
+        --exclude-module jaxlib `
+        --exclude-module scipy `
+        --exclude-module pandas `
+        --exclude-module tensorflow `
+        --exclude-module torch `
+        --exclude-module sklearn `
+        --collect-all cv2 `
         "gui_entry.py"
     if ($LASTEXITCODE -ne 0) { throw "GUI 构建失败（退出码 $LASTEXITCODE）" }
 
     Write-Host "==> 构建命令行 huya-recorder.exe" -ForegroundColor Cyan
     python -m PyInstaller --noconfirm --clean --onefile --console `
         --name huya-recorder `
+        --runtime-tmpdir "C:\Users\Public\HuyaRecorder\runtime" `
         --icon "assets\icon.ico" `
+        --collect-data mediapipe `
+        --collect-binaries mediapipe `
+        --collect-submodules mediapipe.python.solutions `
+        --exclude-module jax `
+        --exclude-module jaxlib `
+        --exclude-module scipy `
+        --exclude-module pandas `
+        --exclude-module tensorflow `
+        --exclude-module torch `
+        --exclude-module sklearn `
+        --collect-all cv2 `
         "cli_entry.py"
     if ($LASTEXITCODE -ne 0) { throw "CLI 构建失败（退出码 $LASTEXITCODE）" }
 

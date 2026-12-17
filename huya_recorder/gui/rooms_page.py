@@ -139,6 +139,16 @@ class RoomCard:
             justify="left",
             wraplength=500,
         )
+        self.dance_label = tk.Label(
+            self.info,
+            text="",
+            bg=CARD,
+            fg=TEXT_SOFT,
+            font=font(9),
+            anchor="w",
+            justify="left",
+            wraplength=500,
+        )
 
         self.actions = tk.Frame(self.top, bg=CARD)
         self.actions.grid(row=0, column=2, sticky="ne")
@@ -200,7 +210,12 @@ class RoomCard:
             return
         self._last_width = width
         wrap = max(240, width - 310)
-        for label in (self.title_label, self.meta_label, self.error_label):
+        for label in (
+            self.title_label,
+            self.meta_label,
+            self.error_label,
+            self.dance_label,
+        ):
             label.configure(wraplength=wrap)
 
     def _redraw_progress(self) -> None:
@@ -268,7 +283,10 @@ class RoomCard:
             if self.mode_pill.winfo_manager() != "pack":
                 self.mode_pill.pack(side="left", padx=(6, 0))
         elif bool(data.get("auto_record")):
-            self.mode_pill.configure(text="自动", fg=MUTED, bg="#223044")
+            if bool(data.get("dance_mode")):
+                self.mode_pill.configure(text="仅跳舞", fg="#FFB463", bg="#322417")
+            else:
+                self.mode_pill.configure(text="自动", fg=MUTED, bg="#223044")
             if self.mode_pill.winfo_manager() != "pack":
                 self.mode_pill.pack(side="left", padx=(6, 0))
         else:
@@ -301,6 +319,33 @@ class RoomCard:
         else:
             if self.error_label.winfo_manager() == "pack":
                 self.error_label.pack_forget()
+
+        dance = data.get("dance") or {}
+        show_dance = (
+            bool(data.get("dance_mode"))
+            and live_status == "live"
+            and not is_recording
+        )
+        if show_dance:
+            running = bool(dance.get("running"))
+            dancing = bool(dance.get("dancing"))
+            reason = str(dance.get("reason") or "").strip()
+            progress = float(dance.get("progress") or 0.0)
+            if not running:
+                text = "跳舞检测：等待启动…"
+            elif reason:
+                text = f"跳舞检测：{reason}"
+            else:
+                text = "跳舞检测中…"
+            if progress > 0 and not dancing:
+                text += f"（{min(99, int(progress * 100))}%）"
+            self.dance_label.configure(
+                text=truncate(text, 74), fg=GREEN if dancing else TEXT_SOFT
+            )
+            if self.dance_label.winfo_manager() != "pack":
+                self.dance_label.pack(fill="x", anchor="w", pady=(3, 0))
+        elif self.dance_label.winfo_manager() == "pack":
+            self.dance_label.pack_forget()
 
         self._update_primary(status, live_status, is_recording)
         self._update_recording(data, settings, is_recording)

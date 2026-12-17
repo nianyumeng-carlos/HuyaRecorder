@@ -17,9 +17,11 @@ from .config import (
     RoomConfig,
     load_config,
     normalize_proxy,
+    normalize_record_mode,
     resolve_record_root,
     save_config,
 )
+from .dance import DanceWatcher
 from .ffmpeg_utils import find_ffmpeg
 from .huya import HuyaClient, normalize_room_ref
 from .models import RoomInfo, SegmentResult
@@ -69,6 +71,11 @@ class RoomWorker(threading.Thread):
         self._last_title = ""
         self._session: RecorderSession | None = None
         self._session_started_manual = False
+        self._dance_watcher: Any = None
+        self._dance_results: queue.Queue[tuple[Any, dict[str, Any]]] = queue.Queue()
+        self._dance_dancing = False
+        self._dance_snapshot: dict[str, Any] | None = None
+        self._dance_snapshot_at = 0.0
         self.info: RoomInfo | None = initial_info
         self.last_error = ""
         self.last_checked = 0.0
@@ -97,9 +104,15 @@ class RoomWorker(threading.Thread):
                 self._stop_reason = reason or "app_exit"
             self._stop_event.set()
             session = self._session
+            watcher = self._dance_watcher
         if session is not None:
             try:
                 session.request_stop(self._stop_reason)
+            except Exception:  # noqa: BLE001
+                pass
+        if watcher is not None:
+            try:
+                watcher.stop(self._stop_reason)
             except Exception:  # noqa: BLE001
                 pass
         self._wake.set()
@@ -109,9 +122,15 @@ class RoomWorker(threading.Thread):
         self.join(timeout=max(0.0, deadline - time.monotonic()))
         with self._lock:
             session = self._session
+            watcher = self._dance_watcher
         if session is not None:
             try:
                 session.join(timeout=max(0.0, deadline - time.monotonic()))
+            except Exception:  # noqa: BLE001
+                pass
+        if watcher is not None:
+            try:
+                watcher.join(timeout=max(0.0, deadline - time.monotonic()))
             except Exception:  # noqa: BLE001
                 pass
 
@@ -210,6 +229,74 @@ class RoomWorker(threading.Thread):
         if handled:
             self._wake.set()
 
+    # ------------------------------------------------------- dance observation
+    def _on_dance_update(self, watcher: Any, reading: dict[str, Any]) -> None:
+        self._dance_results.put((watcher, dict(reading)))
+        self._wake.set()
+
+    def _process_dance_results(self) -> None:
+        while True:
+            try:
+                watcher, reading = self._dance_results.get_nowait()
+            except queue.Empty:
+                break
+            if watcher is not self._dance_watcher:
+                continue
+            self._dance_dancing = bool(reading.get("dancing"))
+            self._dance_snapshot = reading
+            self._dance_snapshot_at = time.monotonic()
+        with self._lock:
+            watcher = self._dance_watcher
+        if watcher is not None and not watcher.is_alive():
+            self._dance_dancing = False
+
+    def _should_watch(self, cfg: RoomConfig, info: RoomInfo | None) -> bool:
+        if normalize_record_mode(cfg.record_mode) != "dance":
+            return False
+        if info is None or not info.recordable:
+            return False
+        if info.status == "replay" and not cfg.record_replay:
+            return False
+        if not cfg.auto_record or self.manual_paused:
+            return False
+        if self.manual_force:
+            return False
+        return info.status == "live"
+
+    def _ensure_dance_watcher(self, cfg: RoomConfig, info: RoomInfo | None) -> None:
+        watcher = self._dance_watcher
+        if watcher is not None and not watcher.is_alive():
+            watcher = None
+            self._dance_watcher = None
+            self._dance_dancing = False
+            self._dance_snapshot = None
+        if not self._should_watch(cfg, info):
+            if watcher is not None:
+                try:
+                    watcher.stop("paused")
+                except Exception:  # noqa: BLE001
+                    pass
+            return
+        if watcher is not None:
+            return
+        assert info is not None
+        holder: dict[str, Any] = {"watcher": None}
+
+        def on_update(reading: dict[str, Any]) -> None:
+            self._on_dance_update(holder["watcher"], reading)
+
+        try:
+            new_watcher = self.manager._make_watcher(self.room_id, info, on_update)
+        except Exception as exc:  # noqa: BLE001
+            log.error("%s 创建跳舞检测失败：%s", self._label(), exc)
+            return
+        holder["watcher"] = new_watcher
+        self._dance_watcher = new_watcher
+        self._dance_dancing = False
+        self._dance_snapshot = None
+        self._dance_results = queue.Queue()
+        new_watcher.start()
+
     def _handle_error(self, exc: BaseException) -> None:
         now = time.time()
         self.consecutive_errors += 1
@@ -255,6 +342,7 @@ class RoomWorker(threading.Thread):
             self._last_live_id = new_key
             self._last_title = info.title
             session = self._session
+            watcher = self._dance_watcher
         # 状态日志（在锁外写日志）
         if was_error:
             log.info("%s 直播间查询恢复正常", label)
@@ -288,6 +376,11 @@ class RoomWorker(threading.Thread):
                 session.on_info(info)
             except Exception as exc:  # noqa: BLE001
                 log.debug("%s 推送直播信息到录制会话失败：%s", label, exc)
+        if watcher is not None and info.recordable:
+            try:
+                watcher.on_info(info)
+            except Exception as exc:  # noqa: BLE001
+                log.debug("%s 推送直播信息到跳舞检测会话失败：%s", label, exc)
 
     # --------------------------------------------------------------- commands
     def _process_commands(self) -> None:
@@ -387,6 +480,12 @@ class RoomWorker(threading.Thread):
                     reason = "manual"
                 elif not cfg.auto_record and not started_manual:
                     reason = "auto_disabled"
+                elif (
+                    cfg.record_mode == "dance"
+                    and not started_manual
+                    and not self._dance_ready()
+                ):
+                    reason = "dance_stopped"
             if reason:
                 try:
                     session.request_stop(reason)
@@ -405,12 +504,18 @@ class RoomWorker(threading.Thread):
                 log.error("%s 未找到 FFmpeg，无法开始录制。请安装 FFmpeg 或在设置中指定其路径。", self._label())
             return
         assert info is not None
+        dance_auto = (
+            cfg.record_mode == "dance"
+            and not (self.manual_force and not self.manual_paused)
+        )
         try:
             new_session = self.manager._make_session(self.room_id, info)
             with self._lock:
                 self._session = new_session
                 self._session_started_manual = bool(self.manual_force and not self.manual_paused)
             new_session.start()
+            if dance_auto:
+                log.info("%s 检测到跳舞，开始录制", self._label())
         except Exception as exc:  # noqa: BLE001
             with self._lock:
                 self._session = None
@@ -425,7 +530,17 @@ class RoomWorker(threading.Thread):
             return False
         if self.manual_force and not self.manual_paused:
             return True
-        return bool(cfg.auto_record and not self.manual_paused)
+        if not (cfg.auto_record and not self.manual_paused):
+            return False
+        if cfg.record_mode == "dance":
+            return self._dance_ready()
+        return True
+
+    def _dance_ready(self) -> bool:
+        watcher = self._dance_watcher
+        return bool(
+            self._dance_dancing and watcher is not None and watcher.is_alive()
+        )
 
     def _handle_session_finished(self, session: RecorderSession) -> None:
         with self._lock:
@@ -442,7 +557,9 @@ class RoomWorker(threading.Thread):
             while not self._stop_event.is_set():
                 self._process_commands()
                 self._process_poll_results()
+                self._process_dance_results()
                 self._maybe_start_poll()
+                self._ensure_dance_watcher(self._get_cfg(), self.info)
                 self._reconcile()
                 self._wake.wait(self.POLL_TICK)
                 self._wake.clear()
@@ -450,9 +567,15 @@ class RoomWorker(threading.Thread):
             reason = self._stop_reason or "app_exit"
             with self._lock:
                 session = self._session
+                watcher = self._dance_watcher
             if session is not None:
                 try:
                     session.request_stop(reason)
+                except Exception:  # noqa: BLE001
+                    pass
+            if watcher is not None:
+                try:
+                    watcher.stop(reason)
                 except Exception:  # noqa: BLE001
                     pass
 
@@ -467,6 +590,7 @@ class RoomWorker(threading.Thread):
             manual_paused = self.manual_paused
             polling = self._polling
             consecutive_errors = self.consecutive_errors
+            watcher = self._dance_watcher
         session_snap: dict[str, Any] | None = None
         session_alive = False
         if session is not None:
@@ -477,6 +601,30 @@ class RoomWorker(threading.Thread):
             except Exception:  # noqa: BLE001
                 session_alive = False
                 session_snap = None
+        dance_snap: dict[str, Any] | None = None
+        if watcher is not None:
+            try:
+                if watcher.is_alive():
+                    dance_snap = watcher.snapshot()
+            except Exception:  # noqa: BLE001
+                dance_snap = None
+        if dance_snap is None:
+            dance_snap = {
+                "state": "idle",
+                "dancing": False,
+                "score": 0.0,
+                "audio_score": 0.0,
+                "pose_score": 0.0,
+                "motion_score": 0.0,
+                "visual_score": 0.0,
+                "bpm": 0.0,
+                "reason": "未在检测跳舞" if cfg.record_mode != "dance" else "等待跳舞检测",
+                "pose_visible": False,
+                "pose_available": False,
+                "progress": 0.0,
+                "connected": False,
+                "running": False,
+            }
         status = "checking"
         if session_alive:
             status = "recording"
@@ -515,6 +663,10 @@ class RoomWorker(threading.Thread):
             "quality": cfg.quality,
             "cdn": cfg.cdn,
             "record_replay": bool(cfg.record_replay),
+            "record_mode": cfg.record_mode,
+            "dance_mode": cfg.record_mode == "dance",
+            "dance": dance_snap,
+            "dance_dancing": bool(dance_snap.get("dancing")),
             "qualities": qualities,
             "qualities_detail": [quality.to_dict() for quality in (info.qualities if info else [])],
             "cdns": cdns,
@@ -533,6 +685,8 @@ class RecorderManager:
         config_path: Path,
         client_factory: Callable[[str], Any] | None = None,
         session_factory: Callable[[Any, str, RoomInfo], Any] | None = None,
+        watcher_factory: Callable[[Any, str, RoomInfo, Callable[[dict[str, Any]], None]], Any]
+        | None = None,
         event_hook: EventHook | None = None,
         ffmpeg_finder: Callable[[str], Path | None] = find_ffmpeg,
     ) -> None:
@@ -543,6 +697,7 @@ class RecorderManager:
         self._event_hook = event_hook
         self._client_factory = client_factory or (lambda proxy: HuyaClient(proxy=proxy))
         self._session_factory = session_factory
+        self._watcher_factory = watcher_factory
         self._ffmpeg_finder = ffmpeg_finder
         self._ffmpeg_path: Path | None = None
         self._ffmpeg_pref: str | None = None
@@ -665,6 +820,17 @@ class RecorderManager:
             return RecorderSession(self, room_id, info)
         return factory(self, room_id, info)
 
+    def _make_watcher(
+        self,
+        room_id: str,
+        info: RoomInfo,
+        on_update: Callable[[dict[str, Any]], None],
+    ) -> Any:
+        factory = self._watcher_factory
+        if factory is None:
+            return DanceWatcher(self, room_id, info, on_update=on_update)
+        return factory(self, room_id, info, on_update)
+
     def update_room_metadata(self, room_id: str, info: RoomInfo) -> None:
         with self._lock:
             room = self.config.room(room_id)
@@ -697,6 +863,7 @@ class RecorderManager:
         quality: str = "auto",
         cdn: str = "auto",
         record_replay: bool = False,
+        record_mode: str = "always",
         start_worker: bool = True,
     ) -> RoomConfig:
         room_id = str(info.room_id or "").strip()
@@ -715,6 +882,7 @@ class RecorderManager:
                 quality=(quality or "auto").strip()[:80] or "auto",
                 cdn=(cdn or "auto").strip()[:40] or "auto",
                 record_replay=bool(record_replay),
+                record_mode=normalize_record_mode(record_mode),
             )
             self.config.rooms.append(room)
             worker: RoomWorker | None = None
@@ -725,10 +893,11 @@ class RecorderManager:
             worker.start()
         self._persist()
         log.info(
-            "已添加直播间：[%s %s]（自动录制：%s，画质：%s）",
+            "已添加直播间：[%s %s]（自动录制：%s，模式：%s，画质：%s）",
             room_id,
             room.streamer or "未知主播",
             "开" if room.auto_record else "关",
+            "仅跳舞" if room.record_mode == "dance" else "全程",
             room.quality,
         )
         return room
@@ -741,6 +910,7 @@ class RecorderManager:
         quality: str | None = None,
         cdn: str | None = None,
         record_replay: bool | None = None,
+        record_mode: str | None = None,
     ) -> RoomConfig:
         with self._lock:
             room = self.config.room(room_id)
@@ -754,16 +924,19 @@ class RecorderManager:
                 room.cdn = (cdn or "auto").strip()[:40] or "auto"
             if record_replay is not None:
                 room.record_replay = bool(record_replay)
+            if record_mode is not None:
+                room.record_mode = normalize_record_mode(record_mode)
             updated = replace(room)
             worker = self._workers.get(room_id)
         self._persist()
         if worker is not None:
             worker.wake()
         log.info(
-            "已更新直播间设置：[%s %s]（自动录制：%s，画质：%s，线路：%s）",
+            "已更新直播间设置：[%s %s]（自动录制：%s，模式：%s，画质：%s，线路：%s）",
             room_id,
             updated.streamer or "未知主播",
             "开" if updated.auto_record else "关",
+            "仅跳舞" if updated.record_mode == "dance" else "全程",
             updated.quality,
             updated.cdn,
         )
@@ -867,6 +1040,17 @@ class RecorderManager:
                     "quality": room.quality,
                     "cdn": room.cdn,
                     "record_replay": room.record_replay,
+                    "record_mode": room.record_mode,
+                    "dance_mode": room.record_mode == "dance",
+                    "dance": {
+                        "state": "idle",
+                        "dancing": False,
+                        "score": 0.0,
+                        "reason": "等待跳舞检测" if room.record_mode == "dance" else "未在检测跳舞",
+                        "progress": 0.0,
+                        "running": False,
+                    },
+                    "dance_dancing": False,
                     "qualities": [],
                     "cdns": [],
                     "manual_force": False,

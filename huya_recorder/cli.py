@@ -132,7 +132,8 @@ def _print_room_details(room: dict[str, Any]) -> None:
     print(f"标题：{room.get('title', '') or '（无）'}")
     print(f"状态：{_status_label(room.get('status', ''))}")
     print(f"自动录制：{'开' if room.get('auto_record') else '关'}"
-          f"（画质：{room.get('quality', 'auto')}，线路：{room.get('cdn', 'auto')}，"
+          f"（模式：{'仅跳舞' if room.get('record_mode') == 'dance' else '全程'}，"
+          f"画质：{room.get('quality', 'auto')}，线路：{room.get('cdn', 'auto')}，"
           f"录制轮播：{'是' if room.get('record_replay') else '否'}）")
     qualities = room.get("qualities") or []
     if qualities:
@@ -245,6 +246,7 @@ def _command_add(args: argparse.Namespace, manager: RecorderManager) -> int:
         quality=args.quality,
         cdn=args.cdn,
         record_replay=args.record_replay,
+        record_mode=args.mode,
         start_worker=False,
     )
     print(f"已添加直播间：{room.room_id} {room.streamer or '未知主播'}")
@@ -303,6 +305,12 @@ def build_parser() -> argparse.ArgumentParser:
     p_add.add_argument("--cdn", default="auto", help="线路代码（如 AL、TX）或 auto（默认 auto）")
     p_add.add_argument("--no-auto", action="store_true", help="添加后不自动录制")
     p_add.add_argument("--record-replay", action="store_true", help="轮播时也录制")
+    p_add.add_argument(
+        "--mode",
+        choices=("always", "dance"),
+        default="always",
+        help="录制模式：always 全程录制（默认），dance 仅跳舞时录制",
+    )
 
     p_list = sub.add_parser("list", help="列出所有直播间")
     p_list.add_argument("--json", action="store_true", help="输出 JSON")

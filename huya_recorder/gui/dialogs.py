@@ -31,6 +31,9 @@ from .theme import (
 from .widgets import center_window, draw_avatar, open_path, truncate
 
 AUTO_LABEL = "自动选择"
+RECORD_MODE_ALWAYS = "全程录制"
+RECORD_MODE_DANCE = "仅跳舞时录制"
+RECORD_MODE_VALUES = [RECORD_MODE_ALWAYS, RECORD_MODE_DANCE]
 
 
 def _status_palette(status: str) -> tuple[str, str]:
@@ -57,7 +60,7 @@ class AddRoomDialog(tk.Toplevel):
         self._placeholder_active = True
         self._closed = False
         self._build()
-        center_window(self, parent, 620, 650)
+        center_window(self, parent, 620, 700)
         self.protocol("WM_DELETE_WINDOW", self._cancel)
         self.bind("<Escape>", lambda _e: self._cancel())
         apply_dark_titlebar(self)
@@ -172,8 +175,21 @@ class AddRoomDialog(tk.Toplevel):
             style="Card.TCheckbutton",
         ).pack(side="left", padx=(22, 0))
 
-        tk.Label(body, text="画质", bg=CARD, fg=TEXT_SOFT, font=font(10)).grid(
+        tk.Label(body, text="录制模式", bg=CARD, fg=TEXT_SOFT, font=font(10)).grid(
             row=1, column=0, sticky="w", pady=(12, 0)
+        )
+        self.mode_var = tk.StringVar(value=RECORD_MODE_ALWAYS)
+        self.mode_combo = ttk.Combobox(
+            body,
+            textvariable=self.mode_var,
+            values=RECORD_MODE_VALUES,
+            state="readonly",
+            width=24,
+        )
+        self.mode_combo.grid(row=1, column=1, sticky="w", padx=(14, 0), pady=(12, 0))
+
+        tk.Label(body, text="画质", bg=CARD, fg=TEXT_SOFT, font=font(10)).grid(
+            row=2, column=0, sticky="w", pady=(10, 0)
         )
         self.quality_var = tk.StringVar(value=AUTO_LABEL)
         self.quality_combo = ttk.Combobox(
@@ -183,10 +199,10 @@ class AddRoomDialog(tk.Toplevel):
             state="readonly",
             width=24,
         )
-        self.quality_combo.grid(row=1, column=1, sticky="w", padx=(14, 0), pady=(12, 0))
+        self.quality_combo.grid(row=2, column=1, sticky="w", padx=(14, 0), pady=(10, 0))
 
         tk.Label(body, text="线路", bg=CARD, fg=TEXT_SOFT, font=font(10)).grid(
-            row=2, column=0, sticky="w", pady=(10, 0)
+            row=3, column=0, sticky="w", pady=(10, 0)
         )
         self.cdn_var = tk.StringVar(value=AUTO_LABEL)
         self.cdn_combo = ttk.Combobox(
@@ -196,14 +212,16 @@ class AddRoomDialog(tk.Toplevel):
             state="readonly",
             width=24,
         )
-        self.cdn_combo.grid(row=2, column=1, sticky="w", padx=(14, 0), pady=(10, 0))
+        self.cdn_combo.grid(row=3, column=1, sticky="w", padx=(14, 0), pady=(10, 0))
         tk.Label(
             body,
-            text="线路保持“自动选择”时，会按线路优先级自动尝试可用 CDN。",
+            text="线路保持“自动选择”时，会按线路优先级自动尝试可用 CDN。\n"
+            "“仅跳舞时录制”会先用低画质检测动作，确认跳舞后才开始录制。",
             bg=CARD,
             fg=MUTED,
             font=font(9),
-        ).grid(row=3, column=0, columnspan=3, sticky="w", pady=(10, 0))
+            justify="left",
+        ).grid(row=4, column=0, columnspan=3, sticky="w", pady=(10, 0))
 
         # 底部按钮
         footer = tk.Frame(wrap, bg=BG)
@@ -356,6 +374,9 @@ class AddRoomDialog(tk.Toplevel):
                 quality=quality,
                 cdn=cdn,
                 record_replay=bool(self.replay_var.get()),
+                record_mode=(
+                    "dance" if self.mode_var.get() == RECORD_MODE_DANCE else "always"
+                ),
             )
         except Exception as exc:  # noqa: BLE001
             self._set_status(f"添加失败：{exc}", RED)
@@ -398,7 +419,7 @@ class EditRoomDialog(tk.Toplevel):
         self._on_changed = on_changed
         self._closed = False
         self._build()
-        center_window(self, parent, 590, 560)
+        center_window(self, parent, 590, 610)
         self.protocol("WM_DELETE_WINDOW", self._close)
         self.bind("<Escape>", lambda _e: self._close())
         apply_dark_titlebar(self)
@@ -475,8 +496,24 @@ class EditRoomDialog(tk.Toplevel):
         if current_cdn != "auto" and current_cdn not in cdns:
             cdns.append(current_cdn)
 
-        tk.Label(body, text="录制画质", bg=CARD, fg=TEXT_SOFT, font=font(10)).grid(
+        tk.Label(body, text="录制模式", bg=CARD, fg=TEXT_SOFT, font=font(10)).grid(
             row=1, column=0, sticky="w", pady=(13, 0)
+        )
+        current_mode = str(data.get("record_mode") or "always")
+        self.mode_var = tk.StringVar(
+            value=RECORD_MODE_DANCE if current_mode == "dance" else RECORD_MODE_ALWAYS
+        )
+        self.mode_combo = ttk.Combobox(
+            body,
+            textvariable=self.mode_var,
+            values=RECORD_MODE_VALUES,
+            state="readonly",
+            width=26,
+        )
+        self.mode_combo.grid(row=1, column=1, sticky="w", padx=(14, 0), pady=(13, 0))
+
+        tk.Label(body, text="录制画质", bg=CARD, fg=TEXT_SOFT, font=font(10)).grid(
+            row=2, column=0, sticky="w", pady=(10, 0)
         )
         self.quality_var = tk.StringVar(
             value=AUTO_LABEL if current_quality == "auto" else current_quality
@@ -488,10 +525,10 @@ class EditRoomDialog(tk.Toplevel):
             state="readonly",
             width=26,
         )
-        self.quality_combo.grid(row=1, column=1, sticky="w", padx=(14, 0), pady=(13, 0))
+        self.quality_combo.grid(row=2, column=1, sticky="w", padx=(14, 0), pady=(10, 0))
 
         tk.Label(body, text="首选线路", bg=CARD, fg=TEXT_SOFT, font=font(10)).grid(
-            row=2, column=0, sticky="w", pady=(10, 0)
+            row=3, column=0, sticky="w", pady=(10, 0)
         )
         self.cdn_var = tk.StringVar(value=AUTO_LABEL if current_cdn == "auto" else current_cdn)
         self.cdn_combo = ttk.Combobox(
@@ -501,7 +538,7 @@ class EditRoomDialog(tk.Toplevel):
             state="readonly",
             width=26,
         )
-        self.cdn_combo.grid(row=2, column=1, sticky="w", padx=(14, 0), pady=(10, 0))
+        self.cdn_combo.grid(row=3, column=1, sticky="w", padx=(14, 0), pady=(10, 0))
 
         if not qualities and not cdns:
             tk.Label(
@@ -512,7 +549,7 @@ class EditRoomDialog(tk.Toplevel):
                 font=font(9),
                 wraplength=500,
                 justify="left",
-            ).grid(row=3, column=0, columnspan=2, sticky="w", pady=(10, 0))
+            ).grid(row=4, column=0, columnspan=2, sticky="w", pady=(10, 0))
 
         # 保存目录
         folder = str(data.get("folder") or "")
@@ -571,6 +608,9 @@ class EditRoomDialog(tk.Toplevel):
                 quality=quality,
                 cdn=cdn,
                 record_replay=bool(self.replay_var.get()),
+                record_mode=(
+                    "dance" if self.mode_var.get() == RECORD_MODE_DANCE else "always"
+                ),
             )
         except Exception as exc:  # noqa: BLE001
             self.status_label.configure(text=f"保存失败：{exc}", fg=RED)

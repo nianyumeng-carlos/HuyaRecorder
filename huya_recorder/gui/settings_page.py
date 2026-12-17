@@ -12,7 +12,11 @@ from typing import Any
 
 from .. import __version__
 from ..app_paths import default_log_dir
-from ..config import GlobalSettings, normalize_proxy
+from ..config import (
+    GlobalSettings,
+    normalize_dance_sensitivity,
+    normalize_proxy,
+)
 from ..naming import (
     DEFAULT_FILENAME_TEMPLATE,
     DEFAULT_FOLDER_TEMPLATE,
@@ -47,6 +51,13 @@ AUTO_QUALITY_LABEL = "自动（最高优先级）"
 AUTO_CDN_LABEL = "自动（按线路优先级）"
 QUALITY_PRESETS = ["原画", "蓝光", "超清", "高清", "流畅"]
 CDN_PRESETS = ["TX", "AL", "HW", "SH", "HY"]
+DANCE_SENSITIVITY_OPTIONS = [
+    ("low", "低（防误报）"),
+    ("normal", "标准（推荐）"),
+    ("high", "高（更灵敏）"),
+]
+DANCE_SENSITIVITY_DISPLAY = dict(DANCE_SENSITIVITY_OPTIONS)
+DANCE_SENSITIVITY_BY_DISPLAY = {label: code for code, label in DANCE_SENSITIVITY_OPTIONS}
 
 FOLDER_FIELDS = {"room_id", "streamer"}
 FILENAME_FIELDS = {"room_id", "streamer", "title", "start_time", "date", "time", "part"}
@@ -89,6 +100,14 @@ class SettingsPage(tk.Frame):
         self.var_poll_interval = tk.StringVar(value=str(settings.poll_interval))
         self.var_reconnect_delay = tk.StringVar(value=str(settings.reconnect_delay))
         self.var_stall_timeout = tk.StringVar(value=str(settings.stall_timeout))
+        self.var_dance_sensitivity = tk.StringVar(
+            value=DANCE_SENSITIVITY_DISPLAY.get(
+                normalize_dance_sensitivity(settings.dance_sensitivity),
+                DANCE_SENSITIVITY_DISPLAY["normal"],
+            )
+        )
+        self.var_dance_start_seconds = tk.StringVar(value=str(settings.dance_start_seconds))
+        self.var_dance_stop_seconds = tk.StringVar(value=str(settings.dance_stop_seconds))
         self.var_ffmpeg_path = tk.StringVar(value=settings.ffmpeg_path)
         self.var_minimize_to_tray = tk.BooleanVar(value=settings.minimize_to_tray)
         self.var_notify = tk.BooleanVar(value=settings.notify)
@@ -138,6 +157,7 @@ class SettingsPage(tk.Frame):
         inner = self.scroll.inner
 
         self._build_recording_section(inner)
+        self._build_dance_section(inner)
         self._build_naming_section(inner)
         self._build_stream_section(inner)
         self._build_ffmpeg_section(inner)
@@ -277,6 +297,56 @@ class SettingsPage(tk.Frame):
             variable=self.var_save_cover,
             style="Card.TCheckbutton",
         ).pack(anchor="w")
+
+    def _build_dance_section(self, parent: tk.Misc) -> None:
+        body = self._section(
+            parent,
+            "跳舞检测",
+            "仅跳舞模式会先用低画质检测流分析音乐节拍与人体动作；检测数据不写入磁盘，"
+            "确认在跳舞后才开始高画质录制。",
+        )
+
+        ctrl = self._control(body, 0, "检测灵敏度")
+        ttk.Combobox(
+            ctrl,
+            textvariable=self.var_dance_sensitivity,
+            values=[label for _code, label in DANCE_SENSITIVITY_OPTIONS],
+            state="readonly",
+            width=24,
+            font=font(10),
+        ).pack(side="left")
+        self._hint(
+            body,
+            1,
+            "灵敏度越高越容易触发录制，也越容易被聊天时的肢体动作误触；"
+            "建议先用“标准”，再按实际录制效果校准。",
+        )
+
+        ctrl = self._control(body, 2, "开始确认时间")
+        ttk.Entry(
+            ctrl, textvariable=self.var_dance_start_seconds, width=9, font=font(10)
+        ).pack(side="left")
+        tk.Label(ctrl, text="秒（2–60）", bg=CARD, fg=MUTED, font=font(9)).pack(
+            side="left", padx=(8, 0)
+        )
+        self._hint(
+            body,
+            3,
+            "连续检测到跳舞动作达到该时长后才开始录制；太短容易把聊天动作当成跳舞。",
+        )
+
+        ctrl = self._control(body, 4, "结束确认时间")
+        ttk.Entry(
+            ctrl, textvariable=self.var_dance_stop_seconds, width=9, font=font(10)
+        ).pack(side="left")
+        tk.Label(ctrl, text="秒（5–300）", bg=CARD, fg=MUTED, font=font(9)).pack(
+            side="left", padx=(8, 0)
+        )
+        self._hint(
+            body,
+            5,
+            "连续未检测到跳舞超过该时长后停止录制；建议 20–40 秒，避免短暂停顿把一次跳舞切成多段。",
+        )
 
     def _build_naming_section(self, parent: tk.Misc) -> None:
         body = self._section(
@@ -629,6 +699,8 @@ class SettingsPage(tk.Frame):
         cdn = self.var_cdn.get().strip()
         if not cdn or cdn == AUTO_CDN_LABEL or cdn.lower() == "auto":
             cdn = "auto"
+        sensitivity_display = self.var_dance_sensitivity.get().strip()
+        sensitivity = DANCE_SENSITIVITY_BY_DISPLAY.get(sensitivity_display, "normal")
 
         return replace(
             base,
@@ -642,6 +714,13 @@ class SettingsPage(tk.Frame):
             prefer_cdn=cdn,
             reconnect_delay=self._parse_int(self.var_reconnect_delay, "断流重连等待", 1, 300),
             stall_timeout=self._parse_int(self.var_stall_timeout, "无数据超时", 10, 600),
+            dance_sensitivity=normalize_dance_sensitivity(sensitivity),
+            dance_start_seconds=self._parse_int(
+                self.var_dance_start_seconds, "开始确认时间", 2, 60
+            ),
+            dance_stop_seconds=self._parse_int(
+                self.var_dance_stop_seconds, "结束确认时间", 5, 300
+            ),
             ffmpeg_path=self.var_ffmpeg_path.get().strip(),
             proxy=proxy,
             file_format=file_format,
@@ -701,6 +780,14 @@ class SettingsPage(tk.Frame):
         self.var_poll_interval.set(str(defaults.poll_interval))
         self.var_reconnect_delay.set(str(defaults.reconnect_delay))
         self.var_stall_timeout.set(str(defaults.stall_timeout))
+        self.var_dance_sensitivity.set(
+            DANCE_SENSITIVITY_DISPLAY.get(
+                normalize_dance_sensitivity(defaults.dance_sensitivity),
+                DANCE_SENSITIVITY_DISPLAY["normal"],
+            )
+        )
+        self.var_dance_start_seconds.set(str(defaults.dance_start_seconds))
+        self.var_dance_stop_seconds.set(str(defaults.dance_stop_seconds))
         self.var_ffmpeg_path.set(defaults.ffmpeg_path)
         self.var_minimize_to_tray.set(defaults.minimize_to_tray)
         self.var_notify.set(defaults.notify)

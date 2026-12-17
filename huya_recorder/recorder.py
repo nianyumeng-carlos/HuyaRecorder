@@ -30,6 +30,7 @@ STOP_REASON_LABELS = {
     "auto_disabled": "已关闭自动录制",
     "room_removed": "直播间已删除",
     "app_exit": "退出程序",
+    "dance_stopped": "检测到跳舞结束",
     "stopped": "录制已停止",
 }
 

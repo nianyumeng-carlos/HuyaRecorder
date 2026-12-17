@@ -16,6 +16,8 @@ from .naming import DEFAULT_FILENAME_TEMPLATE, DEFAULT_FOLDER_TEMPLATE
 log = logging.getLogger("huya_recorder")
 
 CONFIG_VERSION = 1
+RECORD_MODES = ("always", "dance")
+DANCE_SENSITIVITIES = ("low", "normal", "high")
 
 
 def _to_bool(value: Any, default: bool) -> bool:
@@ -45,6 +47,42 @@ def _to_text(value: Any, default: str, max_len: int = 2000) -> str:
     return text
 
 
+def normalize_record_mode(value: Any) -> str:
+    """把录制模式归一到 always / dance。"""
+    text = str(value or "").strip().lower()
+    aliases = {
+        "全程": "always",
+        "全程录制": "always",
+        "always": "always",
+        "跳舞": "dance",
+        "仅跳舞": "dance",
+        "仅跳舞时录制": "dance",
+        "dance": "dance",
+    }
+    return aliases.get(text, "always")
+
+
+def normalize_dance_sensitivity(value: Any) -> str:
+    """把跳舞检测灵敏度归一到 low / normal / high。"""
+    text = str(value or "").strip().lower()
+    aliases = {
+        "低": "low",
+        "低（防误报）": "low",
+        "防误报": "low",
+        "low": "low",
+        "标准": "normal",
+        "标准（推荐）": "normal",
+        "推荐": "normal",
+        "normal": "normal",
+        "中": "normal",
+        "高": "high",
+        "高（更灵敏）": "high",
+        "灵敏": "high",
+        "high": "high",
+    }
+    return aliases.get(text, text if text in DANCE_SENSITIVITIES else "normal")
+
+
 @dataclass
 class GlobalSettings:
     record_root: str = "recordings"
@@ -57,6 +95,9 @@ class GlobalSettings:
     prefer_cdn: str = "auto"
     reconnect_delay: int = 3
     stall_timeout: int = 30
+    dance_sensitivity: str = "normal"
+    dance_start_seconds: int = 5
+    dance_stop_seconds: int = 25
     ffmpeg_path: str = ""
     proxy: str = ""
     file_format: str = "flv"
@@ -97,6 +138,13 @@ class GlobalSettings:
             prefer_cdn=_to_text(data.get("prefer_cdn"), defaults.prefer_cdn, 40) or "auto",
             reconnect_delay=_to_int(data.get("reconnect_delay"), defaults.reconnect_delay, 1, 300),
             stall_timeout=_to_int(data.get("stall_timeout"), defaults.stall_timeout, 10, 600),
+            dance_sensitivity=normalize_dance_sensitivity(data.get("dance_sensitivity")),
+            dance_start_seconds=_to_int(
+                data.get("dance_start_seconds"), defaults.dance_start_seconds, 2, 60
+            ),
+            dance_stop_seconds=_to_int(
+                data.get("dance_stop_seconds"), defaults.dance_stop_seconds, 5, 300
+            ),
             ffmpeg_path=_to_text(data.get("ffmpeg_path"), defaults.ffmpeg_path),
             proxy=_to_text(data.get("proxy"), defaults.proxy),
             file_format=raw_format,
@@ -117,6 +165,7 @@ class RoomConfig:
     quality: str = "auto"
     cdn: str = "auto"
     record_replay: bool = False
+    record_mode: str = "always"
 
     @classmethod
     def from_dict(cls, data: Any) -> "RoomConfig | None":
@@ -133,6 +182,7 @@ class RoomConfig:
             quality=_to_text(data.get("quality"), "auto", 80) or "auto",
             cdn=_to_text(data.get("cdn"), "auto", 40) or "auto",
             record_replay=_to_bool(data.get("record_replay"), False),
+            record_mode=normalize_record_mode(data.get("record_mode")),
         )
 
     def to_dict(self) -> dict:
