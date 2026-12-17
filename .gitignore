@@ -1,0 +1,12 @@
+__pycache__/
+*.py[cod]
+*.log
+*.spec
+build/
+dist/
+release/
+.smoke/
+config.json
+logs/
+recordings/
+.venv/
