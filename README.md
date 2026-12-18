@@ -234,7 +234,7 @@ HuyaRecorder/
 │  ├─ naming.py                 命名模板与路径安全
 │  ├─ cli.py                    命令行实现
 │  ├─ gui/                      Tkinter 深色界面（直播间/设置/日志/对话框）
-│  └─ http.py                   请求会话/代理/UA/Cookie 辅助
+│  └─ ffmpeg_utils.py           FFmpeg 自动查找与版本探测
 ├─ tests/                       单元测试（77 项）
 ├─ assets/                      应用图标
 ├─ docs/screenshots/            README 截图
