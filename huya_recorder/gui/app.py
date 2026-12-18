@@ -14,7 +14,7 @@ from pathlib import Path
 from tkinter import messagebox, ttk
 from typing import Any
 
-from .. import __version__
+from .. import APP_DISPLAY_NAME, __version__
 from ..app_paths import default_config_path, default_log_dir, resource_path
 from ..logging_setup import setup_logging
 from ..manager import RecorderManager
@@ -45,7 +45,7 @@ from .widgets import bind_click_recursive, truncate
 
 log = logging.getLogger("huya_recorder")
 
-WINDOW_TITLE = "虎牙录播 HuyaRecorder"
+WINDOW_TITLE = "多平台录播 HuyaRecorder"
 MUTEX_NAME = "Local\\HuyaRecorder.GUI.v1"
 NAV_ITEMS = [
     ("rooms", "直播间", "rooms"),
@@ -351,7 +351,7 @@ class HuyaRecorderApp:
                     lambda _icon, _item: self._tray_queue.put("quit"),
                 ),
             )
-            icon = pystray.Icon("HuyaRecorder", image, "虎牙录播", menu)
+            icon = pystray.Icon("HuyaRecorder", image, APP_DISPLAY_NAME, menu)
         except Exception as exc:  # noqa: BLE001
             log.warning("创建系统托盘图标失败：%s", exc)
             return
@@ -449,7 +449,7 @@ class HuyaRecorderApp:
         brand_text.pack(side="left", fill="x", expand=True)
         tk.Label(
             brand_text,
-            text="虎牙录播",
+            text=APP_DISPLAY_NAME,
             bg=SURFACE,
             fg=TEXT,
             font=font(14, "bold"),
@@ -457,7 +457,7 @@ class HuyaRecorderApp:
         ).pack(fill="x")
         tk.Label(
             brand_text,
-            text="HUYA RECORDER",
+            text="LIVE RECORDER",
             bg=SURFACE,
             fg=MUTED,
             font=font(8),
@@ -640,7 +640,7 @@ class HuyaRecorderApp:
             room = dialog.show()
         except Exception as exc:  # noqa: BLE001
             log.exception("打开添加直播间对话框失败")
-            messagebox.showerror("虎牙录播", f"打开添加直播间对话框失败：{exc}", parent=self.root)
+            messagebox.showerror(APP_DISPLAY_NAME, f"打开添加直播间对话框失败：{exc}", parent=self.root)
         finally:
             self._dialog_open = False
         if room is not None:
@@ -669,7 +669,7 @@ class HuyaRecorderApp:
             dialog.show()
         except Exception as exc:  # noqa: BLE001
             log.exception("打开直播间设置对话框失败")
-            messagebox.showerror("虎牙录播", f"打开直播间设置失败：{exc}", parent=self.root)
+            messagebox.showerror(APP_DISPLAY_NAME, f"打开直播间设置失败：{exc}", parent=self.root)
         finally:
             self._dialog_open = False
         self.request_snapshot()
@@ -829,7 +829,7 @@ class HuyaRecorderApp:
         self._window_hidden = True
         if self._notify_enabled and not self._tray_hint_shown:
             self._tray_hint_shown = True
-            self._notify("虎牙录播", "程序已最小化到系统托盘，录制会继续进行。")
+            self._notify(APP_DISPLAY_NAME, "程序已最小化到系统托盘，录制会继续进行。")
 
     def _request_quit(self) -> None:
         if self._quitting:
@@ -848,10 +848,10 @@ class HuyaRecorderApp:
                 visible = False
             if visible:
                 confirmed = messagebox.askyesno(
-                    "退出虎牙录播", message, parent=self.root
+                    f"退出{APP_DISPLAY_NAME}", message, parent=self.root
                 )
             else:
-                confirmed = _show_yes_no("退出虎牙录播", message)
+                confirmed = _show_yes_no(f"退出{APP_DISPLAY_NAME}", message)
             if not confirmed:
                 return
         self._quitting = True
@@ -885,13 +885,13 @@ class HuyaRecorderApp:
                 self.manager.shutdown()
             except Exception:  # noqa: BLE001
                 log.exception("关闭录制管理器时出错")
-        log.info("虎牙录播已退出")
+        log.info("%s已退出", APP_DISPLAY_NAME)
 
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="HuyaRecorder",
-        description="虎牙录播 · 虎牙直播自动录制工具（图形界面）",
+        description=f"{APP_DISPLAY_NAME} · 多平台直播自动录制工具（图形界面）",
     )
     parser.add_argument("--config", help="配置文件路径（默认为程序目录下的 config.json）")
     parser.add_argument(
@@ -911,7 +911,7 @@ def main(argv: list[str] | None = None) -> int:
     allowed, handle = _acquire_single_instance()
     if not allowed:
         _focus_existing_window()
-        _show_info("虎牙录播已经在运行中。\n请查看任务栏或系统托盘中的图标。")
+        _show_info(f"{APP_DISPLAY_NAME}已经在运行中。\n请查看任务栏或系统托盘中的图标。")
         return 0
     _SINGLE_INSTANCE_HANDLE = handle
 
@@ -927,7 +927,7 @@ def main(argv: list[str] | None = None) -> int:
         root.mainloop()
     except Exception as exc:  # noqa: BLE001
         log.exception("图形界面运行失败：%s", exc)
-        _show_error(f"虎牙录播运行失败：\n{exc}")
+        _show_error(f"{APP_DISPLAY_NAME}运行失败：\n{exc}")
         code = 1
     finally:
         if app is not None:

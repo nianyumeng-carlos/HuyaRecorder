@@ -51,6 +51,19 @@ AUTO_QUALITY_LABEL = "自动（最高优先级）"
 AUTO_CDN_LABEL = "自动（按线路优先级）"
 QUALITY_PRESETS = ["原画", "蓝光", "超清", "高清", "流畅"]
 CDN_PRESETS = ["TX", "AL", "HW", "SH", "HY"]
+COOKIE_BROWSER_OPTIONS = [
+    ("", "不读取浏览器"),
+    ("chrome", "Chrome"),
+    ("edge", "Edge"),
+    ("firefox", "Firefox"),
+    ("chromium", "Chromium"),
+    ("brave", "Brave"),
+    ("opera", "Opera"),
+    ("vivaldi", "Vivaldi"),
+    ("safari", "Safari"),
+]
+COOKIE_BROWSER_DISPLAY = dict(COOKIE_BROWSER_OPTIONS)
+COOKIE_BROWSER_BY_DISPLAY = {label: code for code, label in COOKIE_BROWSER_OPTIONS}
 DANCE_SENSITIVITY_OPTIONS = [
     ("low", "低（防误报）"),
     ("normal", "标准（推荐）"),
@@ -97,6 +110,13 @@ class SettingsPage(tk.Frame):
         self.var_quality = tk.StringVar(value=self._display_quality(settings.default_quality))
         self.var_cdn = tk.StringVar(value=self._display_cdn(settings.prefer_cdn))
         self.var_proxy = tk.StringVar(value=settings.proxy)
+        self.var_cookies_file = tk.StringVar(value=settings.cookies_file)
+        self.var_cookies_browser = tk.StringVar(
+            value=COOKIE_BROWSER_DISPLAY.get(
+                (settings.cookies_from_browser or "").strip().lower(),
+                COOKIE_BROWSER_DISPLAY[""],
+            )
+        )
         self.var_poll_interval = tk.StringVar(value=str(settings.poll_interval))
         self.var_reconnect_delay = tk.StringVar(value=str(settings.reconnect_delay))
         self.var_stall_timeout = tk.StringVar(value=str(settings.stall_timeout))
@@ -438,6 +458,31 @@ class SettingsPage(tk.Frame):
             ctrl, text="秒（10–600），超过后按断流处理", bg=CARD, fg=MUTED, font=font(9)
         ).pack(side="left", padx=(8, 0))
 
+        ctrl = self._control(body, 9, "cookies 文件")
+        ttk.Entry(ctrl, textvariable=self.var_cookies_file, font=font(10)).pack(
+            side="left", fill="x", expand=True
+        )
+        ttk.Button(
+            ctrl, text="浏览...", style="Ghost.TButton", command=self._browse_cookies_file
+        ).pack(side="left", padx=(8, 0))
+
+        ctrl = self._control(body, 10, "cookies 浏览器")
+        self.cookies_browser_combo = ttk.Combobox(
+            ctrl,
+            textvariable=self.var_cookies_browser,
+            values=[label for _, label in COOKIE_BROWSER_OPTIONS],
+            state="readonly",
+            width=24,
+            font=font(10),
+        )
+        self.cookies_browser_combo.pack(side="left")
+        self._hint(
+            body,
+            11,
+            "YouTube、TikTok、小红书等平台可能需要登录 cookies。"
+            "可指定 Netscape 格式 cookies.txt，或读取本机浏览器（浏览器需已登录对应平台）。",
+        )
+
     def _build_ffmpeg_section(self, parent: tk.Misc) -> None:
         body = self._section(
             parent, "FFmpeg", "录制 FLV / TS / MKV 需要 FFmpeg；留空时自动在 PATH 与常见目录中查找。"
@@ -633,6 +678,19 @@ class SettingsPage(tk.Frame):
         if chosen:
             self.var_ffmpeg_path.set(chosen)
 
+    def _browse_cookies_file(self) -> None:
+        options: dict[str, Any] = {
+            "parent": self,
+            "title": "选择 cookies.txt",
+            "filetypes": [
+                ("cookies.txt", "*.txt"),
+                ("所有文件", "*.*"),
+            ],
+        }
+        chosen = filedialog.askopenfilename(**options)
+        if chosen:
+            self.var_cookies_file.set(chosen)
+
     def _open_config_dir(self) -> None:
         open_path(self.manager.config_path.parent)
 
@@ -701,6 +759,10 @@ class SettingsPage(tk.Frame):
             cdn = "auto"
         sensitivity_display = self.var_dance_sensitivity.get().strip()
         sensitivity = DANCE_SENSITIVITY_BY_DISPLAY.get(sensitivity_display, "normal")
+        cookies_browser_display = self.var_cookies_browser.get().strip()
+        cookies_from_browser = COOKIE_BROWSER_BY_DISPLAY.get(
+            cookies_browser_display, cookies_browser_display.lower()
+        )
 
         return replace(
             base,
@@ -723,6 +785,8 @@ class SettingsPage(tk.Frame):
             ),
             ffmpeg_path=self.var_ffmpeg_path.get().strip(),
             proxy=proxy,
+            cookies_file=self.var_cookies_file.get().strip(),
+            cookies_from_browser=cookies_from_browser,
             file_format=file_format,
             folder_template=folder_template,
             filename_template=filename_template,
@@ -777,6 +841,13 @@ class SettingsPage(tk.Frame):
         self.var_quality.set(self._display_quality(defaults.default_quality))
         self.var_cdn.set(self._display_cdn(defaults.prefer_cdn))
         self.var_proxy.set(defaults.proxy)
+        self.var_cookies_file.set(defaults.cookies_file)
+        self.var_cookies_browser.set(
+            COOKIE_BROWSER_DISPLAY.get(
+                (defaults.cookies_from_browser or "").strip().lower(),
+                COOKIE_BROWSER_DISPLAY[""],
+            )
+        )
         self.var_poll_interval.set(str(defaults.poll_interval))
         self.var_reconnect_delay.set(str(defaults.reconnect_delay))
         self.var_stall_timeout.set(str(defaults.stall_timeout))

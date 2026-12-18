@@ -100,6 +100,8 @@ class GlobalSettings:
     dance_stop_seconds: int = 25
     ffmpeg_path: str = ""
     proxy: str = ""
+    cookies_file: str = ""
+    cookies_from_browser: str = ""
     file_format: str = "flv"
     folder_template: str = DEFAULT_FOLDER_TEMPLATE
     filename_template: str = DEFAULT_FILENAME_TEMPLATE
@@ -124,6 +126,29 @@ class GlobalSettings:
         filename_template = _to_text(data.get("filename_template"), defaults.filename_template)
         if not filename_template:
             filename_template = defaults.filename_template
+        cookies_from_browser = _to_text(
+            data.get("cookies_from_browser"), "", 40
+        ).lower()
+        browser_aliases = {
+            "谷歌": "chrome",
+            "微软": "edge",
+            "火狐": "firefox",
+        }
+        cookies_from_browser = browser_aliases.get(cookies_from_browser, cookies_from_browser)
+        if cookies_from_browser not in (
+            "",
+            "chrome",
+            "chromium",
+            "firefox",
+            "edge",
+            "opera",
+            "safari",
+            "vivaldi",
+            "brave",
+            "whale",
+            "waterfox",
+        ):
+            cookies_from_browser = ""
 
         return cls(
             record_root=record_root,
@@ -147,6 +172,8 @@ class GlobalSettings:
             ),
             ffmpeg_path=_to_text(data.get("ffmpeg_path"), defaults.ffmpeg_path),
             proxy=_to_text(data.get("proxy"), defaults.proxy),
+            cookies_file=_to_text(data.get("cookies_file"), defaults.cookies_file),
+            cookies_from_browser=cookies_from_browser,
             file_format=raw_format,
             folder_template=folder_template,
             filename_template=filename_template,
@@ -166,6 +193,7 @@ class RoomConfig:
     cdn: str = "auto"
     record_replay: bool = False
     record_mode: str = "always"
+    platform: str = "huya"
 
     @classmethod
     def from_dict(cls, data: Any) -> "RoomConfig | None":
@@ -174,6 +202,41 @@ class RoomConfig:
         room_id = _to_text(data.get("room_id") or data.get("RoomId"), "")
         if not room_id:
             return None
+        platform = _to_text(data.get("platform"), "", 20).lower()
+        if not platform:
+            prefix = room_id.split(":", 1)[0].lower() if ":" in room_id else ""
+            platform = prefix if prefix in (
+                "douyu",
+                "bilibili",
+                "douyin",
+                "tiktok",
+                "youtube",
+                "kuaishou",
+                "xiaohongshu",
+                "pandatv",
+            ) else "huya"
+        aliases = {
+            "bili": "bilibili",
+            "b站": "bilibili",
+            "xhs": "xiaohongshu",
+            "rednote": "xiaohongshu",
+            "ks": "kuaishou",
+            "yt": "youtube",
+            "panda": "pandatv",
+        }
+        platform = aliases.get(platform, platform)
+        if platform not in (
+            "huya",
+            "douyu",
+            "bilibili",
+            "douyin",
+            "tiktok",
+            "youtube",
+            "kuaishou",
+            "xiaohongshu",
+            "pandatv",
+        ):
+            platform = "huya"
         return cls(
             room_id=room_id,
             streamer=_to_text(data.get("streamer"), "", 200),
@@ -183,6 +246,7 @@ class RoomConfig:
             cdn=_to_text(data.get("cdn"), "auto", 40) or "auto",
             record_replay=_to_bool(data.get("record_replay"), False),
             record_mode=normalize_record_mode(data.get("record_mode")),
+            platform=platform,
         )
 
     def to_dict(self) -> dict:

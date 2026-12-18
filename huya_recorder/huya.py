@@ -400,6 +400,9 @@ def build_stream_url(
     scheme: str = "https",
 ) -> str:
     """根据 anti-code 生成带签名的 FLV 地址。"""
+    if line.url:
+        # 非虎牙平台的直播流地址已经解析完成，不再套用虎牙签名逻辑。
+        return line.url
     signed_code = (line.signed_anti_code or "").strip()
     anti_code = html_lib.unescape(signed_code or line.anti_code or "").lstrip("?")
     params = dict(urllib.parse.parse_qsl(anti_code, keep_blank_values=True))
@@ -485,6 +488,21 @@ def build_candidates(
     prefer_cdn: str = "auto",
 ) -> list[StreamCandidate]:
     """按优先级生成候选列表；优先尝试所有线路的 HTTPS，再回退 HTTP。"""
+    direct_lines = [line for line in info.lines if line.url]
+    if direct_lines:
+        if quality is not None:
+            matching = [line for line in direct_lines if line.quality == quality.name]
+            if matching:
+                direct_lines = matching
+        ordered = order_lines(direct_lines, prefer_cdn)
+        return [
+            StreamCandidate(
+                line=line,
+                scheme="https" if line.url.lower().startswith("https://") else "http",
+                url=line.url,
+            )
+            for line in ordered
+        ]
     candidates: list[StreamCandidate] = []
     ordered = order_lines(info.lines, prefer_cdn)
     for scheme in ("https", "http"):

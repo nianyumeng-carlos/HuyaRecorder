@@ -9,6 +9,7 @@ from tkinter import messagebox, ttk
 from typing import Any, Callable
 
 from ..models import RoomInfo
+from ..platforms import platform_info, room_native_id, room_platform
 from .theme import (
     ACCENT,
     ACCENT_TEXT,
@@ -56,7 +57,7 @@ class AddRoomDialog(tk.Toplevel):
         self.room: Any = None
         self._busy = False
         self._queue: queue.Queue[tuple[str, Any]] = queue.Queue()
-        self._placeholder = "输入虎牙直播间链接或房间号，例如：660000"
+        self._placeholder = "输入直播间链接或 平台:房间号，例如 douyu:9999"
         self._placeholder_active = True
         self._closed = False
         self._build()
@@ -78,7 +79,7 @@ class AddRoomDialog(tk.Toplevel):
         ).pack(fill="x")
         tk.Label(
             wrap,
-            text="粘贴虎牙直播间链接或输入房间号（支持虎牙房间别名）。",
+            text="支持虎牙、斗鱼、B站、抖音、TikTok、YouTube、快手、小红书、PandaTV。",
             bg=BG,
             fg=MUTED,
             font=font(9),
@@ -284,7 +285,7 @@ class AddRoomDialog(tk.Toplevel):
         threading.Thread(target=worker, name="gui-resolve-room", daemon=True).start()
 
     def _reset_preview(self) -> None:
-        draw_avatar(self.avatar, "虎", "0")
+        draw_avatar(self.avatar, "直", "0")
         self.name_label.configure(text="等待查询")
         self.title_label.configure(text="查询后在这里预览主播与直播状态")
         self.meta_label.configure(text="房间号 —")
@@ -314,11 +315,13 @@ class AddRoomDialog(tk.Toplevel):
         self.info = info
         name = info.streamer or "未知主播"
         status_text, color = _status_palette(info.status)
-        draw_avatar(self.avatar, name, info.room_id)
+        platform = platform_info(info.platform)
+        native = info.native_id or room_native_id(info.room_id)
+        draw_avatar(self.avatar, platform.glyph or name, info.room_id)
         self.name_label.configure(text=truncate(name, 28))
         self.title_label.configure(text=truncate(info.title or "（无标题）", 46))
         self.meta_label.configure(
-            text=f"房间 {info.room_id} · {len(info.lines)} 条线路 · {len(info.qualities)} 种画质"
+            text=f"{platform.name} · 房间 {native} · {len(info.lines)} 条线路 · {len(info.qualities)} 种画质"
         )
         self.status_pill.configure(text=status_text, fg=color)
 
@@ -434,7 +437,8 @@ class EditRoomDialog(tk.Toplevel):
         head.pack(fill="x")
         avatar = tk.Canvas(head, width=52, height=52, bg=BG, highlightthickness=0)
         avatar.pack(side="left", padx=(0, 14))
-        draw_avatar(avatar, data.get("streamer") or "虎", self.room_id)
+        platform = platform_info(room_platform(self.room_id))
+        draw_avatar(avatar, platform.glyph or data.get("streamer") or "直", self.room_id)
         title_box = tk.Frame(head, bg=BG)
         title_box.pack(side="left", fill="x", expand=True)
         tk.Label(
@@ -447,7 +451,7 @@ class EditRoomDialog(tk.Toplevel):
         ).pack(fill="x")
         tk.Label(
             title_box,
-            text=f"房间 {self.room_id}",
+            text=f"{platform.name} · 房间 {room_native_id(self.room_id)}",
             bg=BG,
             fg=MUTED,
             font=font(9),

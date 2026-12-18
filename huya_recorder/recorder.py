@@ -14,6 +14,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from .config import GlobalSettings, RoomConfig, normalize_proxy
+from .ffmpeg_utils import http_header_args
 from .huya import DEFAULT_UA, HUYA_HOME, StreamCandidate, build_candidates, pick_quality
 from .models import RoomInfo, SegmentResult
 from .naming import format_duration, human_size, make_room_directory, make_segment_path, unique_path
@@ -54,6 +55,7 @@ def build_ffmpeg_command(
     file_format: str = "flv",
     read_timeout_seconds: int = 30,
     proxy: str = "",
+    headers: dict[str, str] | None = None,
 ) -> list[str]:
     muxer = OUTPUT_FORMATS.get(file_format, "flv")
     cmd = [
@@ -67,11 +69,14 @@ def build_ffmpeg_command(
     if proxy:
         cmd.extend(["-http_proxy", proxy])
     cmd.extend(
+        http_header_args(
+            headers,
+            default_user_agent=DEFAULT_UA,
+            default_referer=HUYA_HOME,
+        )
+    )
+    cmd.extend(
         [
-            "-user_agent",
-            DEFAULT_UA,
-            "-referer",
-            HUYA_HOME,
             "-rw_timeout",
             str(max(5, int(read_timeout_seconds)) * 1_000_000),
             "-i",
@@ -485,6 +490,7 @@ class RecorderSession(threading.Thread):
             settings.file_format,
             read_timeout_seconds=settings.stall_timeout,
             proxy=normalize_proxy(settings.proxy),
+            headers=candidate.line.headers or None,
         )
         creationflags = getattr(subprocess, "CREATE_NO_WINDOW", 0) if os.name == "nt" else 0
         try:

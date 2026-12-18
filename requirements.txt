@@ -2,3 +2,7 @@ Pillow>=10.0
 pystray>=0.19.5
 numpy>=1.24,<2
 mediapipe>=0.10.20,<0.11
+requests>=2.31
+streamlink>=7.0
+yt-dlp>=2025.1.1
+xhshow>=0.2.0

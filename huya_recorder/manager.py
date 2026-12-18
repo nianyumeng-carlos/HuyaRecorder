@@ -22,10 +22,17 @@ from .config import (
     save_config,
 )
 from .dance import DanceWatcher
+from .errors import InvalidRoomRefError
 from .ffmpeg_utils import find_ffmpeg
-from .huya import HuyaClient, normalize_room_ref
 from .models import RoomInfo, SegmentResult
 from .naming import make_room_directory
+from .platforms import (
+    MultiPlatformClient,
+    canonical_room_id,
+    normalize_input_ref,
+    normalize_platform,
+    split_room_key,
+)
 from .recorder import RecorderSession
 
 log = logging.getLogger("huya_recorder")
@@ -674,6 +681,8 @@ class RoomWorker(threading.Thread):
             "live_id": info.live_id if info else "",
             "manual_force": manual_force,
             "manual_paused": manual_paused,
+            "platform": cfg.platform,
+            "native_id": split_room_key(self.room_id, cfg.platform)[1],
         }
 
 
@@ -695,7 +704,7 @@ class RecorderManager:
         self._ffmpeg_lock = threading.Lock()
         self._client_lock = threading.Lock()
         self._event_hook = event_hook
-        self._client_factory = client_factory or (lambda proxy: HuyaClient(proxy=proxy))
+        self._client_factory = client_factory
         self._session_factory = session_factory
         self._watcher_factory = watcher_factory
         self._ffmpeg_finder = ffmpeg_finder
@@ -704,6 +713,7 @@ class RecorderManager:
         self._ffmpeg_checked = 0.0
         self._client: Any = None
         self._client_proxy = ""
+        self._client_options: tuple[str, str] = ("", "")
         self._workers: dict[str, RoomWorker] = {}
         self._stats = {"files": 0, "bytes": 0}
         self._shutting_down = False
@@ -750,17 +760,40 @@ class RecorderManager:
 
     def client(self) -> Any:
         with self._lock:
-            proxy = normalize_proxy(self.config.settings.proxy)
+            settings = replace(self.config.settings)
+        proxy = normalize_proxy(settings.proxy)
+        options = (
+            str(settings.cookies_file or "").strip(),
+            str(settings.cookies_from_browser or "").strip().lower(),
+        )
         with self._client_lock:
-            if self._client is None or self._client_proxy != proxy:
+            if (
+                self._client is None
+                or self._client_proxy != proxy
+                or self._client_options != options
+            ):
                 factory = self._client_factory
-                self._client = factory(proxy)
+                if factory is not None:
+                    self._client = factory(proxy)
+                else:
+                    self._client = MultiPlatformClient(
+                        proxy,
+                        timeout=12.0,
+                        cookies_file=options[0],
+                        cookies_from_browser=options[1],
+                    )
                 self._client_proxy = proxy
+                self._client_options = options
             return self._client
 
     def resolve_room(self, ref: str) -> RoomInfo:
-        token = normalize_room_ref(ref)
-        return self.client().fetch_room(token)
+        text = str(ref or "").strip()
+        try:
+            _platform, _native, key = normalize_input_ref(text)
+        except InvalidRoomRefError:
+            # 短链（v.kuaishou.com、xhslink 等）需要先由 HTTP 客户端跟随跳转。
+            return self.client().fetch_room(text)
+        return self.client().fetch_room(key)
 
     # ----------------------------------------------------------------- ffmpeg
     def _resolve_ffmpeg(self, force: bool = False) -> Path | None:
@@ -869,6 +902,15 @@ class RecorderManager:
         room_id = str(info.room_id or "").strip()
         if not room_id:
             raise ValueError("直播间信息无效：缺少房间号")
+        platform = normalize_platform(getattr(info, "platform", ""), "huya") or "huya"
+        platform, native = split_room_key(room_id, platform)
+        room_id = canonical_room_id(platform, native)
+        try:
+            info.platform = platform
+            info.native_id = native
+            info.room_id = room_id
+        except Exception:  # noqa: BLE001 - 兼容自定义 info 对象
+            pass
         with self._lock:
             if self.config.room(room_id) is not None:
                 raise ValueError(f"直播间 {room_id} 已在列表中")
@@ -883,6 +925,7 @@ class RecorderManager:
                 cdn=(cdn or "auto").strip()[:40] or "auto",
                 record_replay=bool(record_replay),
                 record_mode=normalize_record_mode(record_mode),
+                platform=platform,
             )
             self.config.rooms.append(room)
             worker: RoomWorker | None = None
@@ -1027,6 +1070,8 @@ class RecorderManager:
             else:
                 data = {
                     "room_id": room.room_id,
+                    "platform": room.platform,
+                    "native_id": split_room_key(room.room_id, room.platform)[1],
                     "streamer": room.streamer,
                     "title": room.title,
                     "status": "checking",

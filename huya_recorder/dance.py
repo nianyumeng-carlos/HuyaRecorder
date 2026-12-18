@@ -17,6 +17,7 @@ from pathlib import Path
 from typing import Any, Callable, Mapping, Sequence
 
 from .config import GlobalSettings, RoomConfig, normalize_proxy
+from .ffmpeg_utils import http_header_args
 from .huya import DEFAULT_UA, HUYA_HOME, StreamCandidate, build_candidates
 from .mediapipe_env import prepare_mediapipe_import
 from .models import QualityOption, RoomInfo
@@ -95,6 +96,7 @@ def build_detection_command(
     mode: str,
     proxy: str = "",
     *,
+    headers: dict[str, str] | None = None,
     video_width: int = DETECT_VIDEO_WIDTH,
     video_height: int = DETECT_VIDEO_HEIGHT,
     video_fps: float = DETECT_VIDEO_FPS,
@@ -115,11 +117,14 @@ def build_detection_command(
     if proxy:
         cmd.extend(["-http_proxy", proxy])
     cmd.extend(
+        http_header_args(
+            headers,
+            default_user_agent=DEFAULT_UA,
+            default_referer=HUYA_HOME,
+        )
+    )
+    cmd.extend(
         [
-            "-user_agent",
-            DEFAULT_UA,
-            "-referer",
-            HUYA_HOME,
             "-rw_timeout",
             str(max(5, int(read_timeout_seconds)) * 1_000_000),
             "-i",
@@ -1270,12 +1275,14 @@ class DanceWatcher(threading.Thread):
                     candidate.url,
                     "video",
                     normalize_proxy(settings.proxy),
+                    headers=candidate.line.headers or None,
                 )
                 cmd_audio = build_detection_command(
                     ffmpeg_path,
                     candidate.url,
                     "audio",
                     normalize_proxy(settings.proxy),
+                    headers=candidate.line.headers or None,
                 )
                 video_proc = self._spawn(cmd_video)
                 audio_proc = self._spawn(cmd_audio) if video_proc is not None else None

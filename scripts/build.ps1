@@ -4,7 +4,7 @@
 
 $ErrorActionPreference = "Stop"
 $Root = Split-Path -Parent $PSScriptRoot
-$Version = "1.1.0"
+$Version = "1.2.0"
 $ReleaseName = "HuyaRecorder-$Version-win64"
 $ReleaseDir = Join-Path $Root "release\HuyaRecorder"
 $ZipPath = Join-Path $Root "release\$ReleaseName.zip"
@@ -12,7 +12,7 @@ $ZipPath = Join-Path $Root "release\$ReleaseName.zip"
 Push-Location $Root
 try {
     Write-Host "==> 检查构建依赖" -ForegroundColor Cyan
-    python -c "import PyInstaller, PIL, pystray, numpy, mediapipe" 2>$null
+    python -c "import PyInstaller, PIL, pystray, numpy, mediapipe, requests, streamlink, yt_dlp, xhshow" 2>$null
     if ($LASTEXITCODE -ne 0) {
         throw "缺少构建依赖，请先运行：python -m pip install -r requirements-build.txt"
     }
@@ -26,6 +26,9 @@ try {
         --add-data "assets\icon.png;assets" `
         --hidden-import pystray `
         --hidden-import pystray._win32 `
+        --collect-all streamlink `
+        --collect-all yt_dlp `
+        --collect-all xhshow `
         --collect-data mediapipe `
         --collect-binaries mediapipe `
         --collect-submodules mediapipe.python.solutions `
@@ -45,6 +48,9 @@ try {
         --name huya-recorder `
         --runtime-tmpdir "C:\Users\Public\HuyaRecorder\runtime" `
         --icon "assets\icon.ico" `
+        --collect-all streamlink `
+        --collect-all yt_dlp `
+        --collect-all xhshow `
         --collect-data mediapipe `
         --collect-binaries mediapipe `
         --collect-submodules mediapipe.python.solutions `

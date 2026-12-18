@@ -8,6 +8,7 @@ from tkinter import messagebox, ttk
 from typing import Any
 
 from ..naming import format_duration, human_size
+from ..platforms import platform_info, room_native_id, room_platform
 from .theme import (
     ACCENT,
     ACCENT_TEXT,
@@ -305,8 +306,12 @@ class RoomCard:
                 checked_text = "—"
         else:
             checked_text = "等待首次检查"
+        platform_name = platform_info(
+            str(data.get("platform") or room_platform(room_id))
+        ).name
+        native = room_native_id(room_id, data.get("platform"))
         self.meta_label.configure(
-            text=f"房间 {room_id} · 画质 {quality_label} · 线路 {cdn_label} · 检查 {checked_text}"
+            text=f"{platform_name} · 房间 {native} · 画质 {quality_label} · 线路 {cdn_label} · 检查 {checked_text}"
         )
 
         error = str(data.get("error") or "").strip()
@@ -743,7 +748,7 @@ class RoomsPage(tk.Frame):
         draw_avatar(canvas, "虎", "empty", size=72)
         if mode == "no_rooms":
             headline = "还没有添加直播间"
-            detail = "添加一个虎牙直播间，开播后会自动为你录制。"
+            detail = "添加一个直播间，开播后会自动为你录制。"
             button_text = "添加第一个直播间"
             command = self.app.open_add_dialog
         else:

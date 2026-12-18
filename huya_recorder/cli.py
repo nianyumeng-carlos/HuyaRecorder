@@ -16,10 +16,10 @@ from . import APP_DISPLAY_NAME, __version__
 from .app_paths import default_config_path, default_log_dir
 from .config import load_config, normalize_proxy
 from .errors import HuyaError
-from .huya import HuyaClient
 from .logging_setup import setup_logging
 from .manager import RecorderManager
 from .naming import format_duration, human_size
+from .platforms import MultiPlatformClient, platform_info, supported_platform_text
 
 log = logging.getLogger("huya_recorder")
 
@@ -166,11 +166,18 @@ def _print_room_details(room: dict[str, Any]) -> None:
 
 def _command_check(args: argparse.Namespace, config_path: Path) -> int:
     config = load_config(config_path)
-    proxy = normalize_proxy(config.settings.proxy)
-    info = HuyaClient(proxy=proxy).fetch_room(args.ref)
+    settings = config.settings
+    client = MultiPlatformClient(
+        proxy=normalize_proxy(settings.proxy),
+        cookies_file=settings.cookies_file,
+        cookies_from_browser=settings.cookies_from_browser,
+    )
+    info = client.fetch_room(args.ref)
     if args.json:
         print(json.dumps(info.to_dict(), ensure_ascii=False, indent=2))
         return 0
+    platform = platform_info(info.platform)
+    print(f"平台：{platform.name}")
     print(f"房间号：{info.room_id}")
     print(f"主播：{info.streamer or '未知主播'}")
     print(f"标题：{info.title or '（无）'}")
@@ -285,7 +292,10 @@ def _command_run(args: argparse.Namespace, manager: RecorderManager) -> int:
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="huya-recorder",
-        description=f"{APP_DISPLAY_NAME}（HuyaRecorder）—— 虎牙直播自动录播命令行工具",
+        description=(
+            f"{APP_DISPLAY_NAME}（HuyaRecorder）—— 多平台直播自动录播命令行工具；"
+            f"支持：{supported_platform_text()}"
+        ),
     )
     parser.add_argument(
         "--config",
@@ -296,11 +306,11 @@ def build_parser() -> argparse.ArgumentParser:
     sub = parser.add_subparsers(dest="command", required=True)
 
     p_check = sub.add_parser("check", help="检查直播间（不保存配置）")
-    p_check.add_argument("ref", help="房间号、别名或直播间链接")
+    p_check.add_argument("ref", help="直播间链接、平台:房间号，或虎牙房间号")
     p_check.add_argument("--json", action="store_true", help="输出 JSON")
 
     p_add = sub.add_parser("add", help="添加直播间")
-    p_add.add_argument("ref", help="房间号、别名或直播间链接")
+    p_add.add_argument("ref", help="直播间链接、平台:房间号，或虎牙房间号")
     p_add.add_argument("--quality", default="auto", help="画质名称或 auto（默认 auto）")
     p_add.add_argument("--cdn", default="auto", help="线路代码（如 AL、TX）或 auto（默认 auto）")
     p_add.add_argument("--no-auto", action="store_true", help="添加后不自动录制")

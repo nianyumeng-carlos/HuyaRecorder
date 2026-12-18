@@ -15,6 +15,8 @@ class QualityOption:
     codec_type: int = 0
     # ratio 参数：None 表示使用 bitrate，0 表示不传 ratio，正数表示显式值。
     ratio: int | None = None
+    # 非虎牙平台可自定义展示名称（例如 "1080p"、"最高画质"）；为空时使用默认格式。
+    display_label: str = ""
 
     @property
     def codec_label(self) -> str:
@@ -31,6 +33,8 @@ class QualityOption:
 
     @property
     def label(self) -> str:
+        if self.display_label:
+            return self.display_label
         return f"{self.name}（{self.codec_label}，{self.bitrate_label}）"
 
     def to_dict(self) -> dict:
@@ -52,6 +56,12 @@ class StreamLine:
     stream_type: str = "flv"
     # 通过 WUP token 新生成的防盗链参数；为空时回退到页面 anti_code。
     signed_anti_code: str = ""
+    # 非虎牙平台：已经解析好的、可直接交给 FFmpeg 的直播流地址。
+    url: str = ""
+    # 非虎牙平台：该地址对应的画质名称（用于把 QualityOption 和线路关联起来）。
+    quality: str = ""
+    # 非虎牙平台：请求直播流时附带的 HTTP 头（User-Agent、Referer、Cookie 等）。
+    headers: dict[str, str] = field(default_factory=dict)
 
     @property
     def key(self) -> str:
@@ -79,6 +89,9 @@ class RoomInfo:
     screen_type: int = 0
     input_ref: str = ""
     fetched_at: float = field(default_factory=time.time)
+    # 平台标识，默认 huya；非虎牙平台 room_id 使用 "<platform>:<native_id>" 形式。
+    platform: str = "huya"
+    native_id: str = ""
 
     @property
     def recordable(self) -> bool:
