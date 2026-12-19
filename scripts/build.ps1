@@ -4,7 +4,7 @@
 
 $ErrorActionPreference = "Stop"
 $Root = Split-Path -Parent $PSScriptRoot
-$Version = "1.3.0"
+$Version = "1.3.1"
 $ReleaseName = "StreamPick-$Version-win64"
 $ReleaseDir = Join-Path $Root "release\StreamPick"
 $ZipPath = Join-Path $Root "release\$ReleaseName.zip"

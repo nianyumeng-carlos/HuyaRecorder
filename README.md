@@ -1,6 +1,6 @@
 # 拾流 StreamPick
 
-一款面向 Windows 的多平台直播自动录播工具。产品形态参考 BililiveRecorder：添加直播间后定时检查开播状态，开播自动录制、下播自动停止，支持分段、断流重连、代理、系统托盘与命令行。1.1 版本新增“仅跳舞时录制”，1.2 版本在原有虎牙支持之上整合了斗鱼、B站、抖音、TikTok、YouTube、快手、小红书和 PandaTV（检测 + 停服提示）；1.3 版本正式更名为“拾流 / StreamPick”。
+一款面向 Windows 的多平台直播自动录播工具。产品形态参考 BililiveRecorder：添加直播间后定时检查开播状态，开播自动录制、下播自动停止，支持分段、断流重连、代理、系统托盘与命令行。1.1 版本新增“仅跳舞时录制”，1.2 版本在原有虎牙支持之上整合了斗鱼、B站、抖音、TikTok、YouTube、快手、小红书和 PandaTV（检测 + 停服提示）；1.3 版本正式更名为“拾流 / StreamPick”，1.3.1 版本启用全新的“双色行书”应用图标。
 
 [下载 Release](https://github.com/nianyumeng-carlos/StreamPick/releases) · [MIT License](LICENSE)
 
@@ -43,7 +43,7 @@
 
 ### 使用发布包
 
-1. 解压 `StreamPick-1.3.0-win64.zip`，双击 `StreamPick.exe`。
+1. 解压 `StreamPick-1.3.1-win64.zip`，双击 `StreamPick.exe`。
 2. 确保系统中有 FFmpeg：
    - 程序会自动在 `PATH`、程序目录、WinGet、Chocolatey、Scoop 等位置查找 `ffmpeg.exe`；
    - 也可以把 `ffmpeg.exe` 放在 `StreamPick.exe` 同目录，或下载 [FFmpeg](https://www.gyan.dev/ffmpeg/builds/) 后在“设置 → FFmpeg”里指定；
@@ -254,7 +254,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\build.ps1
 .\scripts\build.ps1 -BundleFfmpeg
 ```
 
-打包脚本会生成 `release\StreamPick\`（含 `StreamPick.exe`、`stream-pick.exe`、README 和截图）以及 `release\StreamPick-1.3.0-win64.zip`。发布包打包了 MediaPipe、OpenCV、Streamlink、yt-dlp、xhshow，可执行文件和压缩包体积较大；程序运行时会先解压到 `C:\Users\Public\StreamPick\runtime`。默认不内嵌 FFmpeg，以控制体积；可用 `-BundleFfmpeg` 或手动将 `ffmpeg.exe` 放入发布目录。
+打包脚本会生成 `release\StreamPick\`（含 `StreamPick.exe`、`stream-pick.exe`、README 和截图）以及 `release\StreamPick-1.3.1-win64.zip`。发布包打包了 MediaPipe、OpenCV、Streamlink、yt-dlp、xhshow，可执行文件和压缩包体积较大；程序运行时会先解压到 `C:\Users\Public\StreamPick\runtime`。默认不内嵌 FFmpeg，以控制体积；可用 `-BundleFfmpeg` 或手动将 `ffmpeg.exe` 放入发布目录。
 
 > 注意：打包脚本保存为 UTF-8 with BOM，以确保 Windows PowerShell 5.1 正确解析中文提示；如果编辑后 BOM 丢失，脚本可能因编码问题启动失败。
 
