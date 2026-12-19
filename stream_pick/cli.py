@@ -21,7 +21,7 @@ from .manager import RecorderManager
 from .naming import format_duration, human_size
 from .platforms import MultiPlatformClient, platform_info, supported_platform_text
 
-log = logging.getLogger("huya_recorder")
+log = logging.getLogger("stream_pick")
 
 STATUS_LABELS = {
     "recording": "录制中",
@@ -91,7 +91,7 @@ def _status_label(status: str) -> str:
 def _print_snapshot_rooms(snapshot: dict[str, Any]) -> None:
     rooms = snapshot.get("rooms") or []
     if not rooms:
-        print("还没有添加直播间。使用 `huya-recorder add <房间号或链接>` 添加。")
+        print("还没有添加直播间。使用 `stream-pick add <房间号或链接>` 添加。")
         return
     rows: list[list[str]] = []
     for room in rooms:
@@ -265,7 +265,7 @@ def _command_add(args: argparse.Namespace, manager: RecorderManager) -> int:
     if info.status == "offline":
         print("当前未开播，添加后将自动监控，开播时开始录制。")
     elif room.auto_record:
-        print("自动录制已开启；运行 `huya-recorder run` 或打开图形界面后开始录制。")
+        print("自动录制已开启；运行 `stream-pick run` 或打开图形界面后开始录制。")
     return 0
 
 
@@ -291,9 +291,9 @@ def _command_run(args: argparse.Namespace, manager: RecorderManager) -> int:
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
-        prog="huya-recorder",
+        prog="stream-pick",
         description=(
-            f"{APP_DISPLAY_NAME}（HuyaRecorder）—— 多平台直播自动录播命令行工具；"
+            f"{APP_DISPLAY_NAME}（StreamPick）—— 多平台直播自动录播命令行工具；"
             f"支持：{supported_platform_text()}"
         ),
     )
@@ -301,7 +301,7 @@ def build_parser() -> argparse.ArgumentParser:
         "--config",
         type=Path,
         default=None,
-        help="配置文件路径（默认：程序目录下的 config.json，或环境变量 HUYA_RECORDER_CONFIG）",
+        help="配置文件路径（默认：程序目录下的 config.json，或环境变量 STREAM_PICK_CONFIG）",
     )
     sub = parser.add_subparsers(dest="command", required=True)
 
@@ -342,7 +342,7 @@ def main(argv: list[str] | None = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
     if args.command == "version":
-        print(f"HuyaRecorder {__version__}")
+        print(f"StreamPick {__version__}")
         return 0
     config_path = (args.config or default_config_path()).expanduser().resolve()
     setup_logging(default_log_dir(config_path), console=True)

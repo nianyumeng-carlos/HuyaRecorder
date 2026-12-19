@@ -13,7 +13,7 @@ from typing import Any
 
 from .naming import DEFAULT_FILENAME_TEMPLATE, DEFAULT_FOLDER_TEMPLATE
 
-log = logging.getLogger("huya_recorder")
+log = logging.getLogger("stream_pick")
 
 CONFIG_VERSION = 1
 RECORD_MODES = ("always", "dance")

@@ -570,7 +570,7 @@ class SettingsPage(tk.Frame):
         foot.pack(fill="x", padx=28, pady=(14, 0))
         tk.Label(
             foot,
-            text=f"HuyaRecorder v{__version__} · 本地录制，所有文件都保存在本机。",
+            text=f"StreamPick v{__version__} · 本地录制，所有文件都保存在本机。",
             bg=BG,
             fg=MUTED,
             font=font(9),

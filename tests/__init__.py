@@ -5,7 +5,7 @@ import logging
 
 def close_logging() -> None:
     """关闭并移除文件日志处理器，避免 Windows 上临时目录无法删除。"""
-    logger = logging.getLogger("huya_recorder")
+    logger = logging.getLogger("stream_pick")
     for handler in list(logger.handlers):
         logger.removeHandler(handler)
         try:

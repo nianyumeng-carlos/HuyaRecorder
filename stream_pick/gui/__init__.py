@@ -1,4 +1,4 @@
-"""多平台录播图形界面。"""
+"""拾流 StreamPick 图形界面。"""
 
 from .app import main
 

@@ -1,8 +1,8 @@
 import json
 import unittest
 
-from huya_recorder.errors import InvalidRoomRefError, RoomFetchError
-from huya_recorder.platforms import (
+from stream_pick.errors import InvalidRoomRefError, RoomFetchError
+from stream_pick.platforms import (
     MultiPlatformClient,
     _kuaishou_quality_and_lines,
     _parse_xiaohongshu_h5,

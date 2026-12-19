@@ -1,8 +1,10 @@
-# 多平台录播 HuyaRecorder
+# 拾流 StreamPick
 
-一款面向 Windows 的多平台直播自动录播工具。产品形态参考 BililiveRecorder：添加直播间后定时检查开播状态，开播自动录制、下播自动停止，支持分段、断流重连、代理、系统托盘与命令行。1.1 版本新增“仅跳舞时录制”，1.2 版本在原有虎牙支持之上整合了斗鱼、B站、抖音、TikTok、YouTube、快手、小红书和 PandaTV（检测 + 停服提示）。
+一款面向 Windows 的多平台直播自动录播工具。产品形态参考 BililiveRecorder：添加直播间后定时检查开播状态，开播自动录制、下播自动停止，支持分段、断流重连、代理、系统托盘与命令行。1.1 版本新增“仅跳舞时录制”，1.2 版本在原有虎牙支持之上整合了斗鱼、B站、抖音、TikTok、YouTube、快手、小红书和 PandaTV（检测 + 停服提示）；1.3 版本正式更名为“拾流 / StreamPick”。
 
-[下载 Release](https://github.com/nianyumeng-carlos/HuyaRecorder/releases) · [MIT License](LICENSE)
+[下载 Release](https://github.com/nianyumeng-carlos/StreamPick/releases) · [MIT License](LICENSE)
+
+> 更名说明：配置格式不变，把旧目录的 `config.json` 放到 `StreamPick.exe` 同目录即可继续使用；旧版 `HuyaRecorder` 开机自启项会在首次启动时自动迁移。旧环境变量 `HUYA_RECORDER_CONFIG` 仍兼容，新名称是 `STREAM_PICK_CONFIG`。
 
 ![直播间列表](docs/screenshots/rooms-live.png)
 
@@ -41,10 +43,10 @@
 
 ### 使用发布包
 
-1. 解压 `HuyaRecorder-1.2.0-win64.zip`，双击 `HuyaRecorder.exe`。
+1. 解压 `StreamPick-1.3.0-win64.zip`，双击 `StreamPick.exe`。
 2. 确保系统中有 FFmpeg：
    - 程序会自动在 `PATH`、程序目录、WinGet、Chocolatey、Scoop 等位置查找 `ffmpeg.exe`；
-   - 也可以把 `ffmpeg.exe` 放在 `HuyaRecorder.exe` 同目录，或下载 [FFmpeg](https://www.gyan.dev/ffmpeg/builds/) 后在“设置 → FFmpeg”里指定；
+   - 也可以把 `ffmpeg.exe` 放在 `StreamPick.exe` 同目录，或下载 [FFmpeg](https://www.gyan.dev/ffmpeg/builds/) 后在“设置 → FFmpeg”里指定；
    - 推荐命令：`winget install --id Gyan.FFmpeg -e`。
 3. 点击“添加直播间”，粘贴直播间链接或输入房间号/主播名，查询后添加到列表；需要只录跳舞时，把“录制模式”改为“仅跳舞时录制”。
 4. 保持“自动监控并录制”开启，开播时自动录制。录制文件默认保存在程序目录下的 `recordings\<房间号>-<主播名>\`。
@@ -64,10 +66,10 @@ python -m pip install -r requirements.txt
 python gui_entry.py
 
 # 命令行
-python -m huya_recorder version
-python -m huya_recorder --config my.json check 660000
-python -m huya_recorder --config my.json check douyu:9999
-python -m huya_recorder --config my.json check tiktok:laras.sterni
+python -m stream_pick version
+python -m stream_pick --config my.json check 660000
+python -m stream_pick --config my.json check douyu:9999
+python -m stream_pick --config my.json check tiktok:laras.sterni
 ```
 
 ## 图形界面
@@ -99,7 +101,7 @@ python -m huya_recorder --config my.json check tiktok:laras.sterni
 - 仅跳舞模式下，开播后先拉取该房间的最低画质检测流。检测流只输出分析用的低分辨率画面（224×126、4 fps）和音频（16 kHz 单声道），**不会写入任何录制文件**；确认跳舞后才用当前选择的画质/线路打开正式录制，停止跳舞后自动结束本次录制。
 - 判断依据：音频频谱通量自相关（60–200 BPM 节拍强度）、MediaPipe Pose 关键点运动幅度以及周期性动作分数相乘，再结合短时平滑和滞回阈值。为了避免把唱歌、聊天、比手势误判成跳舞，默认要求画面中能看到髋部/腿部，并且躯干或腿部存在持续动作；只有头肩/手臂的纯近景不会自动触发。麦克风没有收到背景音乐时，仍可凭持续且周期性的全身/大半身动作触发；完全识别不到人体时退回画面运动量判断。
 - 灵敏度（开始阈值/停止阈值）：低 `0.64/0.48`、标准 `0.54/0.38`、高 `0.44/0.30`；默认需要连续 5 秒达到开始阈值才开始录制，连续 25 秒低于停止阈值才结束录制。两个默认时间可在设置中调整（开始 2–60 秒，结束 5–300 秒）。
-- 需要 numpy 和 MediaPipe（发布包已包含）。MediaPipe 在中文用户名路径下可能无法加载模型，程序会自动在 `C:\Users\Public\HuyaRecorder\mediapipe-runtime` 或 `C:\ProgramData\HuyaRecorder\mediapipe-runtime` 创建纯 ASCII 路径的目录联接，再导入 MediaPipe。
+- 需要 numpy 和 MediaPipe（发布包已包含）。MediaPipe 在中文用户名路径下可能无法加载模型，程序会自动在 `C:\Users\Public\StreamPick\mediapipe-runtime` 或 `C:\ProgramData\StreamPick\mediapipe-runtime` 创建纯 ASCII 路径的目录联接，再导入 MediaPipe。
 - 当前仅跳舞检测在虎牙直播间上做过完整实测；其他平台理论上也能使用，但尚未逐一验证。检测流是 FLV 还是 HLS 取决于平台/线路，Proxy 和 Cookie 沿用当前设置。
 - 已知限制：不是 100% 准确；开始跳舞后通常有 2–5 秒确认延迟；纯头肩/手臂近景舞蹈、遮挡严重、画面中看不到腰腿时会漏判；多人同框、镜头切换、大幅手势或游戏画面中的运动元素可能误判；检测流与正式录制同时运行时会占用额外网络和少量 CPU 资源。可按主播实际情况调整灵敏度和确认时间。
 
@@ -107,7 +109,7 @@ python -m huya_recorder --config my.json check tiktok:laras.sterni
 
 ![日志页面](docs/screenshots/logs.png)
 
-实时显示运行日志，支持复制、清空显示、打开日志目录。日志同时按天滚动写入 `logs\huya-recorder.log`。
+实时显示运行日志，支持复制、清空显示、打开日志目录。日志同时按天滚动写入 `logs\stream-pick.log`。
 
 ### 命名变量
 
@@ -142,18 +144,18 @@ python -m huya_recorder --config my.json check tiktok:laras.sterni
 全局选项 `--config` 必须放在子命令前面：
 
 ```powershell
-huya-recorder --config my.json check 660000
-huya-recorder --config my.json check douyu:9999
-huya-recorder --config my.json check "https://www.youtube.com/@SkyNews/live"
-huya-recorder --config my.json add 9999 --quality auto --cdn auto
-huya-recorder --config my.json add douyu:9999 --quality auto --cdn auto
-huya-recorder --config my.json add 880351 --mode dance --quality auto --cdn auto
-huya-recorder --config my.json add "https://www.tiktok.com/@username/live" --no-auto
-huya-recorder --config my.json list
-huya-recorder --config my.json status 660000
-huya-recorder --config my.json status douyu:9999
-huya-recorder --config my.json remove douyu:9999
-huya-recorder --config my.json run
+stream-pick --config my.json check 660000
+stream-pick --config my.json check douyu:9999
+stream-pick --config my.json check "https://www.youtube.com/@SkyNews/live"
+stream-pick --config my.json add 9999 --quality auto --cdn auto
+stream-pick --config my.json add douyu:9999 --quality auto --cdn auto
+stream-pick --config my.json add 880351 --mode dance --quality auto --cdn auto
+stream-pick --config my.json add "https://www.tiktok.com/@username/live" --no-auto
+stream-pick --config my.json list
+stream-pick --config my.json status 660000
+stream-pick --config my.json status douyu:9999
+stream-pick --config my.json remove douyu:9999
+stream-pick --config my.json run
 ```
 
 - `check <房间号/链接>`：查询直播间并打印信息，不写入配置；加 `--json` 输出 JSON。
@@ -167,7 +169,7 @@ huya-recorder --config my.json run
 
 ## 配置说明
 
-默认配置文件为程序目录下的 `config.json`（源码运行时为项目根目录）；可用环境变量 `HUYA_RECORDER_CONFIG` 或命令行 `--config` 覆盖。
+默认配置文件为程序目录下的 `config.json`（源码运行时为项目根目录）；可用环境变量 `STREAM_PICK_CONFIG`（兼容旧变量 `HUYA_RECORDER_CONFIG`）或命令行 `--config` 覆盖。
 
 ```json
 {
@@ -219,10 +221,10 @@ huya-recorder --config my.json run
 ## 项目结构
 
 ```text
-HuyaRecorder/
+StreamPick/
 ├─ gui_entry.py                 图形界面入口
 ├─ cli_entry.py                 命令行入口
-├─ huya_recorder/
+├─ stream_pick/
 │  ├─ huya.py                   虎牙页面解析、画质/线路构建、房间与签名查询
 │  ├─ huya_wup.py               虎牙 WUP 令牌请求/解析与 wsSecret 生成
 │  ├─ platforms.py              多平台注册、链接归一化与各平台解析适配器
@@ -252,7 +254,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\build.ps1
 .\scripts\build.ps1 -BundleFfmpeg
 ```
 
-打包脚本会生成 `release\HuyaRecorder\`（含 `HuyaRecorder.exe`、`huya-recorder.exe`、README 和截图）以及 `release\HuyaRecorder-1.2.0-win64.zip`。1.2 版打包了 MediaPipe、OpenCV、Streamlink、yt-dlp、xhshow，可执行文件和压缩包体积较大；程序运行时会先解压到 `C:\Users\Public\HuyaRecorder\runtime`。默认不内嵌 FFmpeg，以控制体积；可用 `-BundleFfmpeg` 或手动将 `ffmpeg.exe` 放入发布目录。
+打包脚本会生成 `release\StreamPick\`（含 `StreamPick.exe`、`stream-pick.exe`、README 和截图）以及 `release\StreamPick-1.3.0-win64.zip`。发布包打包了 MediaPipe、OpenCV、Streamlink、yt-dlp、xhshow，可执行文件和压缩包体积较大；程序运行时会先解压到 `C:\Users\Public\StreamPick\runtime`。默认不内嵌 FFmpeg，以控制体积；可用 `-BundleFfmpeg` 或手动将 `ffmpeg.exe` 放入发布目录。
 
 > 注意：打包脚本保存为 UTF-8 with BOM，以确保 Windows PowerShell 5.1 正确解析中文提示；如果编辑后 BOM 丢失，脚本可能因编码问题启动失败。
 

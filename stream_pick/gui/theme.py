@@ -86,7 +86,7 @@ def enable_dpi_awareness() -> None:
             pass
 
 
-def set_app_user_model_id(app_id: str = "HuyaRecorder.GUI") -> None:
+def set_app_user_model_id(app_id: str = "StreamPick.GUI") -> None:
     if sys.platform != "win32":
         return
     try:

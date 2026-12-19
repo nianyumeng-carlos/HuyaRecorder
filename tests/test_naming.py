@@ -2,7 +2,7 @@ import unittest
 from datetime import datetime
 from pathlib import Path
 
-from huya_recorder.naming import (
+from stream_pick.naming import (
     format_duration,
     human_size,
     make_room_directory,

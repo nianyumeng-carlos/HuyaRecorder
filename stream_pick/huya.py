@@ -27,7 +27,7 @@ from .huya_wup import (
 )
 from .models import QualityOption, RoomInfo, StreamLine
 
-log = logging.getLogger("huya_recorder")
+log = logging.getLogger("stream_pick")
 
 DEFAULT_UA = (
     "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "

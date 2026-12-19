@@ -22,7 +22,7 @@ from .naming import format_duration, human_size, make_room_directory, make_segme
 if TYPE_CHECKING:  # pragma: no cover
     from .manager import RecorderManager
 
-log = logging.getLogger("huya_recorder")
+log = logging.getLogger("stream_pick")
 
 STOP_REASON_LABELS = {
     "manual": "手动停止",

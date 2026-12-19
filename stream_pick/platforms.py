@@ -20,7 +20,7 @@ from .errors import InvalidRoomRefError, RoomFetchError, RoomNotFoundError
 from .huya import DEFAULT_UA, HuyaClient, normalize_room_ref
 from .models import QualityOption, RoomInfo, StreamLine
 
-log = logging.getLogger("huya_recorder.platforms")
+log = logging.getLogger("stream_pick.platforms")
 
 
 @dataclass(frozen=True)

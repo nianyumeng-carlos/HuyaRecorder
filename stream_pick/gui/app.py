@@ -19,6 +19,7 @@ from ..app_paths import default_config_path, default_log_dir, resource_path
 from ..logging_setup import setup_logging
 from ..manager import RecorderManager
 from ..naming import human_size
+from ..winstartup import migrate_legacy_launch_entry
 from .dialogs import AddRoomDialog, EditRoomDialog
 from .logs_page import LogsPage
 from .rooms_page import RoomsPage
@@ -43,10 +44,10 @@ from .theme import (
 )
 from .widgets import bind_click_recursive, truncate
 
-log = logging.getLogger("huya_recorder")
+log = logging.getLogger("stream_pick")
 
-WINDOW_TITLE = "多平台录播 HuyaRecorder"
-MUTEX_NAME = "Local\\HuyaRecorder.GUI.v1"
+WINDOW_TITLE = "拾流 StreamPick"
+MUTEX_NAME = "Local\\StreamPick.GUI.v1"
 NAV_ITEMS = [
     ("rooms", "直播间", "rooms"),
     ("settings", "设置", "settings"),
@@ -179,7 +180,7 @@ def _make_tray_image() -> Any:
     return image
 
 
-class HuyaRecorderApp:
+class StreamPickApp:
     def __init__(self, root: tk.Tk, config_path: Path, minimized: bool = False) -> None:
         self.root = root
         self.config_path = Path(config_path)
@@ -221,6 +222,10 @@ class HuyaRecorderApp:
             settings = self.manager.get_settings()
             self._minimize_to_tray = bool(settings.minimize_to_tray)
             self._notify_enabled = bool(settings.notify)
+            try:
+                migrate_legacy_launch_entry(bool(settings.launch_at_startup))
+            except Exception:  # noqa: BLE001
+                log.exception("迁移旧版开机启动项时出错")
 
             self._build_ui()
             self._create_tray()
@@ -351,7 +356,7 @@ class HuyaRecorderApp:
                     lambda _icon, _item: self._tray_queue.put("quit"),
                 ),
             )
-            icon = pystray.Icon("HuyaRecorder", image, APP_DISPLAY_NAME, menu)
+            icon = pystray.Icon("StreamPick", image, APP_DISPLAY_NAME, menu)
         except Exception as exc:  # noqa: BLE001
             log.warning("创建系统托盘图标失败：%s", exc)
             return
@@ -457,7 +462,7 @@ class HuyaRecorderApp:
         ).pack(fill="x")
         tk.Label(
             brand_text,
-            text="LIVE RECORDER",
+            text="STREAM PICK",
             bg=SURFACE,
             fg=MUTED,
             font=font(8),
@@ -529,7 +534,7 @@ class HuyaRecorderApp:
 
         tk.Label(
             bottom,
-            text=f"HuyaRecorder v{__version__}\n本地录制 · 文件仅保存在本机",
+            text=f"StreamPick v{__version__}\n本地录制 · 文件仅保存在本机",
             bg=SURFACE,
             fg=MUTED,
             font=font(8),
@@ -890,7 +895,7 @@ class HuyaRecorderApp:
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
-        prog="HuyaRecorder",
+        prog="StreamPick",
         description=f"{APP_DISPLAY_NAME} · 多平台直播自动录制工具（图形界面）",
     )
     parser.add_argument("--config", help="配置文件路径（默认为程序目录下的 config.json）")
@@ -905,7 +910,7 @@ def main(argv: list[str] | None = None) -> int:
     args, _unknown = parser.parse_known_args(argv)
     if sys.platform == "win32":
         enable_dpi_awareness()
-        set_app_user_model_id("HuyaRecorder.GUI")
+        set_app_user_model_id("StreamPick.GUI")
 
     global _SINGLE_INSTANCE_HANDLE
     allowed, handle = _acquire_single_instance()
@@ -920,10 +925,10 @@ def main(argv: list[str] | None = None) -> int:
 
     root = tk.Tk()
     root.withdraw()
-    app: HuyaRecorderApp | None = None
+    app: StreamPickApp | None = None
     code = 0
     try:
-        app = HuyaRecorderApp(root, config_path, minimized=bool(args.minimized))
+        app = StreamPickApp(root, config_path, minimized=bool(args.minimized))
         root.mainloop()
     except Exception as exc:  # noqa: BLE001
         log.exception("图形界面运行失败：%s", exc)

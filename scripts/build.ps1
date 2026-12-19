@@ -4,9 +4,9 @@
 
 $ErrorActionPreference = "Stop"
 $Root = Split-Path -Parent $PSScriptRoot
-$Version = "1.2.0"
-$ReleaseName = "HuyaRecorder-$Version-win64"
-$ReleaseDir = Join-Path $Root "release\HuyaRecorder"
+$Version = "1.3.0"
+$ReleaseName = "StreamPick-$Version-win64"
+$ReleaseDir = Join-Path $Root "release\StreamPick"
 $ZipPath = Join-Path $Root "release\$ReleaseName.zip"
 
 Push-Location $Root
@@ -17,10 +17,10 @@ try {
         throw "缺少构建依赖，请先运行：python -m pip install -r requirements-build.txt"
     }
 
-    Write-Host "==> 构建图形界面 HuyaRecorder.exe" -ForegroundColor Cyan
+    Write-Host "==> 构建图形界面 StreamPick.exe" -ForegroundColor Cyan
     python -m PyInstaller --noconfirm --clean --onefile --windowed `
-        --name HuyaRecorder `
-        --runtime-tmpdir "C:\Users\Public\HuyaRecorder\runtime" `
+        --name StreamPick `
+        --runtime-tmpdir "C:\Users\Public\StreamPick\runtime" `
         --icon "assets\icon.ico" `
         --add-data "assets\icon.ico;assets" `
         --add-data "assets\icon.png;assets" `
@@ -43,10 +43,10 @@ try {
         "gui_entry.py"
     if ($LASTEXITCODE -ne 0) { throw "GUI 构建失败（退出码 $LASTEXITCODE）" }
 
-    Write-Host "==> 构建命令行 huya-recorder.exe" -ForegroundColor Cyan
+    Write-Host "==> 构建命令行 stream-pick.exe" -ForegroundColor Cyan
     python -m PyInstaller --noconfirm --clean --onefile --console `
-        --name huya-recorder `
-        --runtime-tmpdir "C:\Users\Public\HuyaRecorder\runtime" `
+        --name stream-pick `
+        --runtime-tmpdir "C:\Users\Public\StreamPick\runtime" `
         --icon "assets\icon.ico" `
         --collect-all streamlink `
         --collect-all yt_dlp `
@@ -70,15 +70,15 @@ try {
         Remove-Item -LiteralPath $ReleaseDir -Recurse -Force
     }
     New-Item -ItemType Directory -Force -Path $ReleaseDir | Out-Null
-    Copy-Item -LiteralPath "dist\HuyaRecorder.exe" -Destination $ReleaseDir
-    Copy-Item -LiteralPath "dist\huya-recorder.exe" -Destination $ReleaseDir
+    Copy-Item -LiteralPath "dist\StreamPick.exe" -Destination $ReleaseDir
+    Copy-Item -LiteralPath "dist\stream-pick.exe" -Destination $ReleaseDir
     Copy-Item -LiteralPath "README.md" -Destination $ReleaseDir
     Copy-Item -LiteralPath "LICENSE" -Destination $ReleaseDir
     Copy-Item -LiteralPath "docs" -Destination $ReleaseDir -Recurse
     New-Item -ItemType Directory -Force -Path (Join-Path $ReleaseDir "logs") | Out-Null
 
     if ($BundleFfmpeg) {
-        $ffmpeg = python -c "from huya_recorder.ffmpeg_utils import find_ffmpeg; print(find_ffmpeg() or '')"
+        $ffmpeg = python -c "from stream_pick.ffmpeg_utils import find_ffmpeg; print(find_ffmpeg() or '')"
         $ffmpeg = ($ffmpeg | Out-String).Trim()
         if (-not $ffmpeg -or -not (Test-Path -LiteralPath $ffmpeg)) {
             throw "未找到 FFmpeg，无法使用 -BundleFfmpeg。"

@@ -5,20 +5,20 @@ import unittest
 from dataclasses import replace
 from pathlib import Path
 
-from huya_recorder.config import (
+from stream_pick.config import (
     GlobalSettings,
     RoomConfig,
     normalize_dance_sensitivity,
     normalize_record_mode,
 )
-from huya_recorder.dance import (
+from stream_pick.dance import (
     DANCE_THRESHOLDS,
     DanceGate,
     pick_dance_quality,
 )
-from huya_recorder.huya import parse_room_html
-from huya_recorder.logging_setup import setup_logging
-from huya_recorder.manager import RecorderManager
+from stream_pick.huya import parse_room_html
+from stream_pick.logging_setup import setup_logging
+from stream_pick.manager import RecorderManager
 from tests import close_logging
 from tests.test_manager import FIXTURES, FakeClient, FakeSession, wait_until
 
@@ -218,7 +218,7 @@ def _upper_body(phase, *, animate, with_hips=False):
 @unittest.skipUnless(np is not None, "需要 numpy 才能运行跳舞检测测试")
 class DetectorTests(unittest.TestCase):
     def _run_detector(self, animate, with_hips=False):
-        from huya_recorder.dance import DanceDetector
+        from stream_pick.dance import DanceDetector
 
         detector = DanceDetector(enable_pose=False)
         detector.ingest_audio(_beat_audio_bytes())

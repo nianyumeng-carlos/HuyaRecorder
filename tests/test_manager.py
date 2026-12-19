@@ -5,10 +5,10 @@ import unittest
 from dataclasses import replace
 from pathlib import Path
 
-from huya_recorder.config import load_config
-from huya_recorder.huya import parse_room_html
-from huya_recorder.logging_setup import setup_logging
-from huya_recorder.manager import RecorderManager
+from stream_pick.config import load_config
+from stream_pick.huya import parse_room_html
+from stream_pick.logging_setup import setup_logging
+from stream_pick.manager import RecorderManager
 from tests import close_logging
 
 FIXTURES = Path(__file__).resolve().parent / "fixtures"
@@ -282,8 +282,8 @@ class ManagerTests(unittest.TestCase):
             root = Path(tmp)
             setup_logging(root / "logs")
             config = load_config(root / "config.json")
-            config.rooms.append(__import__("huya_recorder.config", fromlist=["RoomConfig"]).RoomConfig(room_id="660000", auto_record=False))
-            from huya_recorder.config import save_config
+            config.rooms.append(__import__("stream_pick.config", fromlist=["RoomConfig"]).RoomConfig(room_id="660000", auto_record=False))
+            from stream_pick.config import save_config
 
             save_config(root / "config.json", config)
             client = FakeClient(self.live_info)

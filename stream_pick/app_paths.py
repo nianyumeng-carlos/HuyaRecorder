@@ -6,7 +6,7 @@ import os
 import sys
 from pathlib import Path
 
-APP_NAME = "HuyaRecorder"
+APP_NAME = "StreamPick"
 
 
 def is_frozen() -> bool:
@@ -32,7 +32,10 @@ def resource_path(relative: str) -> Path:
 
 
 def default_config_path() -> Path:
-    override = os.environ.get("HUYA_RECORDER_CONFIG", "").strip()
+    override = os.environ.get("STREAM_PICK_CONFIG", "").strip()
+    if not override:
+        # 兼容 1.2 及更早版本使用的环境变量名。
+        override = os.environ.get("HUYA_RECORDER_CONFIG", "").strip()
     if override:
         return Path(override).expanduser().resolve()
     return get_app_dir() / "config.json"

@@ -23,8 +23,8 @@ def _candidate_roots() -> list[Path]:
     for name in ("PUBLIC", "ProgramData"):
         value = os.environ.get(name)
         if value:
-            roots.append(Path(value) / "HuyaRecorder" / "mediapipe-runtime")
-    roots.append(Path(r"C:\ProgramData") / "HuyaRecorder" / "mediapipe-runtime")
+            roots.append(Path(value) / "StreamPick" / "mediapipe-runtime")
+    roots.append(Path(r"C:\ProgramData") / "StreamPick" / "mediapipe-runtime")
     unique: list[Path] = []
     for root in roots:
         if root not in unique:

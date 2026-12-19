@@ -203,7 +203,7 @@ class LogsPage(tk.Frame):
         return lines[-max_lines:]
 
     def _log_file(self) -> Path:
-        return self.log_dir / "huya-recorder.log"
+        return self.log_dir / "stream-pick.log"
 
     def _load_initial(self) -> None:
         lines = self._read_tail(self._log_file())

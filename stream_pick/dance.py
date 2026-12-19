@@ -27,7 +27,7 @@ try:  # 检测依赖体积较大，缺失时让普通录制仍可使用
 except Exception:  # pragma: no cover - 取决于运行环境
     np = None  # type: ignore[assignment]
 
-log = logging.getLogger("huya_recorder")
+log = logging.getLogger("stream_pick")
 
 DANCE_SENSITIVITIES = ("low", "normal", "high")
 DANCE_SENSITIVITY_LABELS = {

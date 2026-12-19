@@ -1,7 +1,7 @@
 import unittest
 from pathlib import Path
 
-from huya_recorder.recorder import build_ffmpeg_command
+from stream_pick.recorder import build_ffmpeg_command
 
 
 class RecorderCommandTests(unittest.TestCase):

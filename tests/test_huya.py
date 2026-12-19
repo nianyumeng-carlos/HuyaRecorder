@@ -6,8 +6,8 @@ from pathlib import Path
 from unittest import mock
 from urllib.parse import parse_qs, urlsplit
 
-from huya_recorder.errors import InvalidRoomRefError, RoomNotFoundError, StreamUrlError
-from huya_recorder.huya import (
+from stream_pick.errors import InvalidRoomRefError, RoomNotFoundError, StreamUrlError
+from stream_pick.huya import (
     build_candidates,
     build_stream_url,
     normalize_room_ref,
@@ -15,7 +15,7 @@ from huya_recorder.huya import (
     parse_room_html,
     pick_quality,
 )
-from huya_recorder.models import QualityOption
+from stream_pick.models import QualityOption
 
 FIXTURES = Path(__file__).resolve().parent / "fixtures"
 
@@ -105,7 +105,7 @@ class HuyaParserTests(unittest.TestCase):
         info.live_source_type = 0
         line = info.lines[0]
         quality, _ = pick_quality(info, "流畅")
-        with mock.patch("huya_recorder.huya._random.random", return_value=0.5):
+        with mock.patch("stream_pick.huya._random.random", return_value=0.5):
             url = build_stream_url(info, line, quality)
         parts = urlsplit(url)
         self.assertEqual(parts.scheme, "https")

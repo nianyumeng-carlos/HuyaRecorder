@@ -3,7 +3,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from huya_recorder.config import (
+from stream_pick.config import (
     AppConfig,
     GlobalSettings,
     RoomConfig,

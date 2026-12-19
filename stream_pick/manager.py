@@ -35,7 +35,7 @@ from .platforms import (
 )
 from .recorder import RecorderSession
 
-log = logging.getLogger("huya_recorder")
+log = logging.getLogger("stream_pick")
 
 EventHook = Callable[[str, dict[str, Any]], None]
 

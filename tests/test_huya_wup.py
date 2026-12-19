@@ -5,8 +5,8 @@ from pathlib import Path
 from unittest import mock
 from urllib.parse import parse_qs, urlsplit
 
-from huya_recorder.huya import HuyaClient, build_stream_url
-from huya_recorder.huya_wup import (
+from stream_pick.huya import HuyaClient, build_stream_url
+from stream_pick.huya_wup import (
     build_anticode,
     decode_get_cdn_token_ex,
     encode_get_cdn_token_ex,
@@ -118,7 +118,7 @@ class FetchRoomSigningTests(unittest.TestCase):
         with (
             mock.patch.object(client, "fetch_text", return_value=html),
             mock.patch.object(client, "fetch_wup_token", return_value=WUP_TOKEN) as wup,
-            mock.patch("huya_recorder.huya_wup.time.time", return_value=now),
+            mock.patch("stream_pick.huya_wup.time.time", return_value=now),
         ):
             info = client.fetch_room("660000")
         unique_names = {line.stream_name for line in info.lines}
@@ -142,7 +142,7 @@ class FetchRoomSigningTests(unittest.TestCase):
         with (
             mock.patch.object(client, "fetch_text", return_value=html),
             mock.patch.object(client, "fetch_wup_token", return_value=""),
-            mock.patch("huya_recorder.huya_wup.time.time", return_value=now),
+            mock.patch("stream_pick.huya_wup.time.time", return_value=now),
         ):
             info = client.fetch_room("660000")
         line = info.lines[0]

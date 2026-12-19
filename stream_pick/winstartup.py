@@ -8,7 +8,8 @@ from pathlib import Path
 from .app_paths import is_frozen
 
 RUN_KEY = r"Software\Microsoft\Windows\CurrentVersion\Run"
-VALUE_NAME = "HuyaRecorder"
+VALUE_NAME = "StreamPick"
+LEGACY_VALUE_NAMES = ("HuyaRecorder",)
 
 
 def startup_command(app_entry: Path | None = None) -> str:
@@ -34,6 +35,33 @@ def set_launch_at_startup(enabled: bool, app_entry: Path | None = None) -> None:
                 winreg.DeleteValue(key, VALUE_NAME)
             except FileNotFoundError:
                 pass
+        for legacy in LEGACY_VALUE_NAMES:
+            try:
+                winreg.DeleteValue(key, legacy)
+            except FileNotFoundError:
+                pass
+
+
+def migrate_legacy_launch_entry(enabled: bool) -> None:
+    """若存在旧版 HuyaRecorder 开机自启项，则迁移到新名称或清理。"""
+    if sys.platform != "win32":
+        return
+    import winreg
+
+    try:
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, RUN_KEY, 0, winreg.KEY_READ) as key:
+            legacy_found = False
+            for legacy in LEGACY_VALUE_NAMES:
+                try:
+                    winreg.QueryValueEx(key, legacy)
+                    legacy_found = True
+                except FileNotFoundError:
+                    pass
+        if not legacy_found:
+            return
+        set_launch_at_startup(enabled)
+    except OSError:
+        return
 
 
 def is_launch_at_startup_enabled() -> bool:

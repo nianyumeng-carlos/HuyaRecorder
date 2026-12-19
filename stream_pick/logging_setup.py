@@ -8,7 +8,7 @@ from logging.handlers import TimedRotatingFileHandler
 from pathlib import Path
 from typing import Callable
 
-LOGGER_NAME = "huya_recorder"
+LOGGER_NAME = "stream_pick"
 FILE_FORMAT = "%(asctime)s [%(levelname)s] %(message)s"
 CONSOLE_FORMAT = "%(asctime)s [%(levelname)s] %(message)s"
 UI_FORMAT = "%(asctime)s %(message)s"
@@ -46,7 +46,7 @@ def setup_logging(
     log_dir = Path(log_dir)
     log_dir.mkdir(parents=True, exist_ok=True)
     file_handler = TimedRotatingFileHandler(
-        log_dir / "huya-recorder.log",
+        log_dir / "stream-pick.log",
         when="midnight",
         interval=1,
         backupCount=14,
